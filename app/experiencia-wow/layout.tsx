@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ExperienceShell from "@/components/experiencia-wow/ExperienceShell";
 
 export const metadata: Metadata = {
   title: "Prototipo experiencia | Dulces Antojos",
@@ -10,5 +11,5 @@ export default function ExperienciaWowLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <ExperienceShell>{children}</ExperienceShell>;
 }

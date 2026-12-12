@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 const STORAGE_KEY = "da_navidad_music_on";
 const AUDIO_SRC = "/audio/navidad-instrumental.mp3";
 const VOLUME = 0.22;
 
 export default function ChristmasMusicToggle() {
+  const pathname = usePathname();
+  const onExperiencia = pathname.startsWith("/experiencia-wow");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [on, setOn] = useState(false);
   const [ready, setReady] = useState(false);
@@ -59,7 +62,11 @@ export default function ChristmasMusicToggle() {
     <button
       type="button"
       onClick={toggle}
-      className="fixed bottom-24 right-4 z-[548] flex h-11 w-11 items-center justify-center rounded-full border border-gold/35 bg-theme-card/95 text-lg shadow-lg backdrop-blur-sm transition hover:border-gold sm:bottom-28 sm:right-6"
+      className={`fixed z-[548] flex h-11 w-11 items-center justify-center rounded-full border border-gold/35 bg-theme-card/95 text-lg shadow-lg backdrop-blur-sm transition hover:border-gold ${
+        onExperiencia
+          ? "bottom-[5.35rem] left-3 right-auto sm:bottom-[5.5rem]"
+          : "bottom-24 right-4 sm:bottom-28 sm:right-6"
+      }`}
       aria-pressed={on}
       aria-label={on ? "Pausar música navideña" : "Activar música navideña"}
       title={on ? "Música: on" : "Música navideña"}

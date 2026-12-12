@@ -97,9 +97,7 @@ export default function ConfiguratorFlow({
       : "min-h-dvh bg-[#0f0d0b] text-theme pb-28";
 
   const cardClass =
-    concepto === "a"
-      ? "rounded-2xl border border-white/10 bg-white/5"
-      : "rounded-2xl border border-gold/20 bg-theme-card";
+    "rounded-2xl border border-gold/25 bg-black/50 backdrop-blur-sm";
 
   const onPrintFile = (file: File | null) => {
     if (printPreview) URL.revokeObjectURL(printPreview);

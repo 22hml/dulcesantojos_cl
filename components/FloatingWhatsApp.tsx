@@ -8,7 +8,11 @@ export default function FloatingWhatsApp() {
   const pathname = usePathname();
   const href = buildConsultWhatsAppUrl();
 
-  if (!href || pathname.startsWith("/admin")) {
+  if (
+    !href ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/experiencia-wow")
+  ) {
     return null;
   }
 

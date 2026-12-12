@@ -121,11 +121,7 @@ export default function ExperienceHome({
           <NavidadTeaser catalog={catalog} variant="a" />
         )}
 
-        <MobileStickyBar
-          concepto="a"
-          primaryHref={armaHref}
-          primaryLabel={cta}
-        />
+        <MobileStickyBar primaryHref={armaHref} primaryLabel={cta} />
         {showNavidadFestive && <ChristmasMusicToggle />}
       </div>
     );
@@ -182,7 +178,7 @@ export default function ExperienceHome({
 
       <ReviewsBlock variant="b" />
       {showNavidadFestive && <NavidadTeaser catalog={catalog} variant="b" />}
-      <MobileStickyBar concepto="b" primaryHref={armaHref} primaryLabel={cta} />
+      <MobileStickyBar primaryHref={armaHref} primaryLabel={cta} />
       {showNavidadFestive && <ChristmasMusicToggle />}
     </div>
   );

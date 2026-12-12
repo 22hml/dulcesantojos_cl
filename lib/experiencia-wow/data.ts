@@ -58,3 +58,16 @@ const loadCached = unstable_cache(
 export async function getExperienciaCatalog() {
   return loadCached();
 }
+
+export async function getExperienciaProducts(): Promise<Product[]> {
+  const snapshotPath = process.env.HOME_DATA_SNAPSHOT?.trim();
+  if (snapshotPath) {
+    const { readFile } = await import("node:fs/promises");
+    const raw = JSON.parse(await readFile(snapshotPath, "utf8")) as {
+      products: Product[];
+    };
+    return raw.products;
+  }
+  const { products } = await loadProducts();
+  return products;
+}

@@ -1,11 +1,7 @@
-export default function PrototypeBanner({ concepto }: { concepto: "a" | "b" }) {
-  const label =
-    concepto === "a"
-      ? "Concepto A · Cinemático / inmersivo"
-      : "Concepto B · Cálido / editorial";
+export default function PrototypeBanner() {
   return (
-    <div className="bg-gold/15 px-3 py-1.5 text-center text-[0.65rem] font-medium uppercase tracking-[0.14em] text-gold">
-      Prototipo diseño — {label} — no producción
-    </div>
+    <p className="border-b border-gold/20 bg-black px-3 py-1 text-center text-[0.58rem] font-medium uppercase tracking-[0.12em] text-gold/90">
+      Prototipo v2 · cinemático + cálido · no producción
+    </p>
   );
 }
