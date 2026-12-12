@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import ExperienciaHomeEntry from "@/components/experiencia-wow/ExperienciaHomeEntry";
+import { isExperienciaWowEnabled } from "@/lib/experiencia-flag";
 import Navbar from "@/components/Navbar";
 import HeroFull from "@/components/HeroFull";
 import TrustBar from "@/components/TrustBar";
@@ -23,6 +25,10 @@ export const metadata: Metadata = {
 export const revalidate = 120;
 
 export default async function Home() {
+  if (isExperienciaWowEnabled()) {
+    return <ExperienciaHomeEntry />;
+  }
+
   const { products, heroItems, demoMode } = await getHomeData();
   const showNavidad = isNavidadSeasonActive();
   const festive = showNavidad && isNavidadFestiveEnabled();

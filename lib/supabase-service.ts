@@ -52,6 +52,19 @@ export async function serviceRpc<T>(
   return data as T;
 }
 
+export async function serviceGetProductsByMode(mode: string) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(
+    `${url}/rest/v1/products?mode=eq.${encodeURIComponent(mode)}&active=eq.true&select=id,name,price,mode,image_url,category,unit,stock,active,discount_pct`,
+    {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) return [];
+  return (await res.json()) as import("@/types").Product[];
+}
+
 export async function serviceGetProductsByIds(ids: number[]) {
   if (ids.length === 0) return [];
 
@@ -151,6 +164,13 @@ export async function serviceGetOrder(orderId: number) {
     coupon_discount: number | null;
     items: { id: number; name: string; qty: number; price: number }[];
     created_at: string;
+    order_kind?: string | null;
+    delivery_date?: string | null;
+    deposit_amount?: number | null;
+    balance_due?: number | null;
+    total_quote?: number | null;
+    cake_config?: Record<string, unknown> | null;
+    line_meta?: Record<string, unknown> | null;
   };
 }
 

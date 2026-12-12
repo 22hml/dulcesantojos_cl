@@ -225,3 +225,67 @@ body {
     animation: none !important;
   }
 }
+
+/* Prototipo experiencia wow */
+@keyframes wowKenBurns {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+.hero-kenburns:not([data-off="true"]) {
+  animation: wowKenBurns 18s ease-in-out infinite alternate;
+}
+
+.vignette {
+  background: radial-gradient(
+    ellipse at 50% 70%,
+    transparent 20%,
+    rgba(0, 0, 0, 0.75) 75%
+  );
+}
+
+.editorial-grain {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(232, 168, 32, 0.04) 1px,
+    transparent 0
+  );
+  background-size: 4px 4px;
+}
+
+@keyframes wowLightPulse {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.wow-light {
+  color: #f5c84a;
+  animation: wowLightPulse 2s ease-in-out infinite;
+}
+
+.wow-light--green {
+  color: #4ade80;
+}
+
+.wow-print-pulse:not([data-off="true"]) {
+  animation: wowKenBurns 12s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-kenburns,
+  .wow-light,
+  .wow-print-pulse {
+    animation: none !important;
+  }
+}

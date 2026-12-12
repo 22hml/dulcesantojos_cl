@@ -21,6 +21,7 @@ import {
   isOrderToday,
 } from "@/lib/order-admin";
 import HeroSlotsEditor from "@/components/admin/HeroSlotsEditor";
+import WholesalePanel from "@/components/admin/WholesalePanel";
 import { mergeHeroSlots } from "@/lib/hero-slots";
 import type { HeroSlot } from "@/types/hero";
 
@@ -48,7 +49,7 @@ const emptyProduct = (): Partial<Product> => ({
 
 const DISCOUNT_OPTIONS = [5, 10, 15, 20, 25, 30, 50] as const;
 
-type Tab = "products" | "orders" | "zones" | "coupons";
+type Tab = "products" | "orders" | "zones" | "coupons" | "wholesale";
 
 const emptyCoupon = (): Partial<Coupon> => ({
   code: "",
@@ -640,6 +641,7 @@ export default function AdminPage() {
     { id: "orders", label: "Pedidos", alert: paidUnprocessed > 0 },
     { id: "coupons", label: "Cupones" },
     { id: "zones", label: "Despacho" },
+    { id: "wholesale", label: "Mayorista" },
   ];
 
   return (
@@ -905,6 +907,15 @@ export default function AdminPage() {
                         <p className="mt-1 text-lg font-bebas text-gold">
                           {formatCLP(o.total)}
                         </p>
+                        {o.order_kind === "cake_deposit" && (
+                          <p className="text-xs text-theme-muted">
+                            Torta · abono {formatCLP(o.deposit_amount ?? o.total)}{" "}
+                            · saldo {formatCLP(o.balance_due ?? 0)}
+                            {o.delivery_date
+                              ? ` · entrega ${o.delivery_date}`
+                              : ""}
+                          </p>
+                        )}
                         {o.coupon_code && (o.coupon_discount ?? 0) > 0 && (
                           <p className="text-xs font-semibold uppercase tracking-wide text-gold">
                             Cupón {o.coupon_code}: -
@@ -1275,6 +1286,15 @@ export default function AdminPage() {
                   />
                 ))}
             </div>
+          </section>
+        )}
+
+        {tab === "wholesale" && (
+          <section>
+            <SectionTitle hint="Experiencia wow · valores EJEMPLO editables">
+              Mayorista y tramos
+            </SectionTitle>
+            <WholesalePanel />
           </section>
         )}
       </main>

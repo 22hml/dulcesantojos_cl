@@ -26,6 +26,12 @@ export type PaidOrderEmailData = {
   coupon_discount?: number | null;
   items: EmailOrderItem[];
   created_at?: string;
+  order_kind?: string | null;
+  delivery_date?: string | null;
+  deposit_amount?: number | null;
+  balance_due?: number | null;
+  total_quote?: number | null;
+  cake_config?: Record<string, unknown> | null;
 };
 
 const ADMIN_ORDER_EMAIL =
@@ -71,6 +77,26 @@ function lineItemsText(order: PaidOrderEmailData): string {
 
 function itemsSubtotal(order: PaidOrderEmailData): number {
   return order.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+}
+
+function experienciaExtras(order: PaidOrderEmailData): string[] {
+  const lines: string[] = [];
+  if (order.delivery_date) {
+    lines.push(`Fecha torta/entrega programada: ${order.delivery_date}`);
+  }
+  if ((order.total_quote ?? 0) > 0 && order.order_kind === "cake_deposit") {
+    lines.push(`Cotización total: ${formatCLP(order.total_quote!)}`);
+    lines.push(
+      `Abono pagado: ${formatCLP(order.deposit_amount ?? order.total)}`
+    );
+    lines.push(`Saldo pendiente: ${formatCLP(order.balance_due ?? 0)}`);
+  } else if ((order.balance_due ?? 0) > 0) {
+    lines.push(`Saldo pendiente: ${formatCLP(order.balance_due!)}`);
+  }
+  if (order.cake_config) {
+    lines.push("Configuración torta: ver panel admin (JSON cake_config).");
+  }
+  return lines;
 }
 
 function deliveryLine(order: PaidOrderEmailData): string {
@@ -223,6 +249,7 @@ async function buildAdminEmail(order: PaidOrderEmailData, paymentId: string) {
     `Correo: ${order.customer_email || "Sin correo"}`,
     order.address ? `Dirección: ${order.address}` : null,
     order.observaciones ? `Observaciones: ${order.observaciones}` : null,
+    ...experienciaExtras(order),
     "",
     "Detalle:",
     lineItemsText(order),
@@ -268,6 +295,7 @@ async function buildCustomerEmail(order: PaidOrderEmailData, paymentId: string) 
     "",
     order.address ? `Dirección: ${order.address}` : null,
     order.observaciones ? `Observaciones: ${order.observaciones}` : null,
+    ...experienciaExtras(order),
     "",
     "Te contactaremos por WhatsApp para coordinar los últimos detalles.",
   ]
