@@ -50,6 +50,8 @@ export async function POST(req: Request) {
       deliveryCost: clientDeliveryCost,
       clientOrigin,
       couponCode,
+      lineMeta,
+      orderKind,
     } = body as {
       cart: Record<string, CartItem>;
       deliveryType: DeliveryType;
@@ -62,6 +64,8 @@ export async function POST(req: Request) {
       deliveryCost?: number;
       clientOrigin?: string;
       couponCode?: string;
+      lineMeta?: Record<string, unknown> | null;
+      orderKind?: string;
     };
 
     const items = Object.values(cart) as CartItem[];
@@ -228,6 +232,8 @@ export async function POST(req: Request) {
       console.warn("RPC create_order falló, insert directo:", rpcErr);
       orderId = await serviceInsertOrder({
         status: "pending",
+        order_kind: orderKind || "standard",
+        line_meta: lineMeta ?? null,
         delivery_type: deliveryType,
         address: fullAddress,
         comuna: deliveryType === "despacho" ? comuna?.trim() : null,
@@ -250,6 +256,17 @@ export async function POST(req: Request) {
         { error: "No se pudo crear el pedido en Supabase." },
         { status: 500 }
       );
+    }
+
+    if (lineMeta || orderKind) {
+      try {
+        await serviceUpdateOrder(orderId, {
+          ...(lineMeta ? { line_meta: lineMeta } : {}),
+          ...(orderKind ? { order_kind: orderKind } : {}),
+        });
+      } catch (e) {
+        console.warn("No se guardó line_meta/order_kind:", e);
+      }
     }
 
     if (reservedCouponRedemptionId) {

@@ -7,6 +7,7 @@ import { buildOrderWhatsAppUrl } from "@/lib/order-whatsapp";
 import CartItemThumb from "@/components/CartItemThumb";
 import ComunaSelect from "@/components/ComunaSelect";
 import { FALLBACK_DELIVERY_ZONES } from "@/lib/fallback-zones";
+import { clearLineMeta, readLineMeta } from "@/lib/experiencia/line-meta";
 import { getDiscountedPrice, type Cart, type DeliveryZone } from "@/types";
 import { isValidEmail, type DeliveryType } from "@/types/delivery";
 
@@ -402,6 +403,9 @@ export default function CartDrawer() {
         : 0;
       const syncedTotal = syncedSubtotal - syncedCouponDiscount + deliveryCost;
 
+      const lineMeta = readLineMeta();
+      const hasLineMeta = Object.keys(lineMeta).length > 0;
+
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -419,6 +423,8 @@ export default function CartDrawer() {
           observaciones: observaciones.trim() || undefined,
           deliveryCost,
           couponCode: appliedCoupon?.code,
+          lineMeta: hasLineMeta ? lineMeta : undefined,
+          orderKind: hasLineMeta ? "shop_experiencia" : undefined,
           clientOrigin:
             typeof window !== "undefined" ? window.location.origin : undefined,
         }),
@@ -432,6 +438,8 @@ export default function CartDrawer() {
           .join(" — ");
         throw new Error(msg || "Error al iniciar el pago");
       }
+
+      clearLineMeta();
 
       const checkoutUrl =
         data.checkout_url ||

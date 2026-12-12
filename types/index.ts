@@ -79,4 +79,11 @@ export type Order = {
   coupon_discount?: number | null;
   items: { id: number; name: string; qty: number; price: number }[];
   created_at: string;
+  order_kind?: string | null;
+  delivery_date?: string | null;
+  deposit_amount?: number | null;
+  balance_due?: number | null;
+  total_quote?: number | null;
+  cake_config?: Record<string, unknown> | null;
+  line_meta?: Record<string, unknown> | null;
 };

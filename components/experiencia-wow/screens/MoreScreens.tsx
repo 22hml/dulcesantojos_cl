@@ -2,10 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Product } from "@/types";
+import { useCart } from "@/context/CartContext";
 import { formatCLP } from "@/lib/experiencia-wow/catalog";
+import { setLineMetaForProduct } from "@/lib/experiencia/line-meta";
 import { impresionProducts } from "@/lib/experiencia-wow/shop-data";
+
+const CAKE_MOCK =
+  "https://iomfwdfnsvtletdlkqpa.supabase.co/storage/v1/object/public/products/1796138844071-ab0772ika3a.jpeg";
 
 export function ImpresionScreen({
   products,
@@ -15,34 +20,101 @@ export function ImpresionScreen({
   view: "preview" | "carrito";
 }) {
   const sheets = useMemo(() => impresionProducts(products), [products]);
+  const { addItem, openCart } = useCart();
   const [zoom, setZoom] = useState(1.1);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [storageUrl, setStorageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [sizeId, setSizeId] = useState(sheets[0]?.id ?? 0);
   const selected = sheets.find((s) => s.id === sizeId) ?? sheets[0];
-  const demoUrl =
-    "https://iomfwdfnsvtletdlkqpa.supabase.co/storage/v1/object/public/products/1796138844071-ab0772ika3a.jpeg";
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = sessionStorage.getItem("da_impresion_preview");
+    const savedUrl = sessionStorage.getItem("da_impresion_url");
+    if (savedUrl) setStorageUrl(savedUrl);
+    if (saved) setPreview(saved);
+  }, []);
+
+  async function onFile(file: File | null) {
+    if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
+    if (!file) {
+      setPreview(null);
+      setStorageUrl(null);
+      sessionStorage.removeItem("da_impresion_preview");
+      sessionStorage.removeItem("da_impresion_url");
+      return;
+    }
+    const blob = URL.createObjectURL(file);
+    setPreview(blob);
+    sessionStorage.setItem("da_impresion_preview", blob);
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "edible-prints");
+      const res = await fetch("/api/experiencia/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setStorageUrl(data.url);
+      sessionStorage.setItem("da_impresion_url", data.url);
+    } catch {
+      setStorageUrl(null);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function addSheetToCart() {
+    if (!selected) return;
+    addItem(selected);
+    if (storageUrl) {
+      setLineMetaForProduct(selected.id, {
+        printImageUrl: storageUrl,
+        zoom,
+      });
+    }
+    openCart();
+  }
 
   if (view === "preview") {
     return (
       <div className="px-4 py-5 pb-8">
         <h1 className="font-bebas text-2xl text-gold">Impresión comestible</h1>
         <p className="mt-2 text-[0.82rem] text-white/70">
-          Sube tu foto y recorta. Vista previa en torta (demo).
+          Sube tu foto y ajusta el zoom en la vista previa.
         </p>
         <input
           type="file"
           accept="image/*"
           className="mt-4 w-full text-[0.75rem]"
-          id="imp-file"
+          disabled={uploading}
+          onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
         />
+        {uploading && (
+          <p className="text-[0.72rem] text-gold">Subiendo imagen…</p>
+        )}
         <div className="relative mx-auto mt-4 aspect-square max-w-[300px] overflow-hidden rounded-2xl border border-gold/30">
-          <Image src={demoUrl} alt="Mock" fill className="object-cover" unoptimized sizes="300px" />
+          <Image
+            src={CAKE_MOCK}
+            alt="Mock torta"
+            fill
+            className="object-cover"
+            unoptimized
+            sizes="300px"
+          />
           <span
-            className="absolute left-1/2 top-[36%] block h-24 w-36 -translate-x-1/2 overflow-hidden rounded-lg border-2 border-white shadow-lg"
+            className="absolute left-1/2 top-[36%] block h-24 w-36 overflow-hidden rounded-lg border-2 border-white shadow-lg"
             style={{ transform: `translateX(-50%) scale(${zoom})` }}
           >
-            <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-pink-200 to-gold/60 text-[0.6rem] text-black">
-              Tu foto
-            </span>
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-pink-200 to-gold/60 text-[0.6rem] text-black">
+                Tu foto
+              </span>
+            )}
           </span>
         </div>
         <label className="mt-4 block text-sm">
@@ -70,6 +142,11 @@ export function ImpresionScreen({
   return (
     <div className="px-4 py-5 pb-8">
       <h1 className="font-bebas text-xl text-gold">Tamaño de lámina</h1>
+      {!storageUrl && (
+        <p className="mt-2 text-[0.72rem] text-amber-400">
+          Sin foto subida: puedes agregar solo la lámina.
+        </p>
+      )}
       <ul className="mt-4 space-y-2">
         {sheets.map((s) => (
           <li key={s.id}>
@@ -92,66 +169,220 @@ export function ImpresionScreen({
       </p>
       <button
         type="button"
+        onClick={addSheetToCart}
         className="mt-4 w-full rounded-full bg-gold py-3 font-bold text-black"
       >
-        Agregar al carrito (demo)
+        Agregar al carrito
       </button>
     </div>
   );
 }
 
 export function MayoristaScreen({ view }: { view: "landing" | "panel" }) {
+  const { addItem, setQty: setCartQty, openCart } = useCart();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [rut, setRut] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [lines, setLines] = useState<
+    {
+      id: number;
+      name: string;
+      wholesale_unit: number;
+      tier_label: string;
+      catalog_price: number;
+    }[]
+  >([]);
+  const [accountName, setAccountName] = useState<string | null>(null);
+  const [refQty, setRefQty] = useState(10);
+
+  useEffect(() => {
+    if (view !== "panel") return;
+    fetch(`/api/experiencia/wholesale/catalog?qty=${refQty}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.lines) {
+          setLines(data.lines);
+          setAccountName(data.account?.business_name ?? null);
+        }
+      })
+      .catch(() => {});
+  }, [view, refQty]);
+
+  async function register() {
+    setMessage(null);
+    const res = await fetch("/api/experiencia/wholesale/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, businessName, rut }),
+    });
+    const data = await res.json();
+    setMessage(res.ok ? data.message : data.error);
+  }
+
+  async function login() {
+    setMessage(null);
+    const res = await fetch("/api/experiencia/wholesale/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, accessCode: code }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      window.location.href = "/experiencia-wow/mayorista?v=panel";
+      return;
+    }
+    setMessage(data.error);
+  }
+
+  async function repeatOrder() {
+    const res = await fetch("/api/experiencia/wholesale/repeat", {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setMessage(data.error);
+      return;
+    }
+    const items = (data.items ?? []) as {
+      id: number;
+      name: string;
+      qty: number;
+      price: number;
+    }[];
+    if (items.length === 0) {
+      setMessage("No hay pedido anterior para repetir.");
+      return;
+    }
+    for (const item of items) {
+      addItem({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        description: null,
+        unit: "unidad",
+        stock: 99,
+        category: null,
+        mode: "shop",
+        image_url: null,
+        highlight: null,
+        active: true,
+      });
+      setCartQty(item.id, item.qty);
+    }
+    openCart();
+    setMessage(`Pedido #${data.order_id} cargado al carrito.`);
+  }
+
   if (view === "landing") {
     return (
       <div className="px-4 py-6 pb-8">
         <h1 className="font-bebas text-2xl text-gold">Portal mayorista</h1>
         <p className="mt-2 text-[0.85rem] text-white/75">
-          Cajas y insumos por volumen para reposteras y pastelerías.
+          Solicita cuenta o ingresa con el código que te entrega el admin.
         </p>
-        <ul className="mt-6 space-y-2 text-[0.8rem]">
-          <li className="rounded-lg border border-white/15 p-3">
-            Precios por tramo · desde catálogo shop
-          </li>
-          <li className="rounded-lg border border-amber-500/30 p-3 text-amber-300">
-            Descuentos por cantidad — EJEMPLO
-          </li>
-        </ul>
-        <Link
-          href="/experiencia-wow/mayorista?v=panel"
-          className="mt-6 flex w-full justify-center rounded-full bg-gold py-3 font-bold text-black"
-        >
-          Ingresar (demo)
-        </Link>
+        <div className="mt-6 space-y-3 rounded-xl border border-white/15 p-4">
+          <p className="text-sm font-semibold">Nueva solicitud</p>
+          <input
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Nombre comercial"
+            value={businessName}
+            onChange={(e) => setBusinessName(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="RUT (opcional)"
+            value={rut}
+            onChange={(e) => setRut(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => void register()}
+            className="w-full rounded-full bg-gold py-2.5 text-sm font-bold text-black"
+          >
+            Enviar solicitud
+          </button>
+        </div>
+        <div className="mt-6 space-y-3 rounded-xl border border-gold/25 p-4">
+          <p className="text-sm font-semibold">Ya tengo código</p>
+          <input
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm"
+          />
+          <input
+            placeholder="Código de acceso"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => void login()}
+            className="w-full rounded-full border border-gold py-2.5 text-sm font-semibold text-gold"
+          >
+            Ingresar
+          </button>
+        </div>
+        {message && <p className="mt-3 text-[0.78rem] text-gold">{message}</p>}
       </div>
     );
   }
 
   return (
     <div className="px-4 py-5 pb-8">
-      <p className="text-[0.65rem] uppercase text-gold">Pastelería La Flor · RUT demo</p>
+      <p className="text-[0.65rem] uppercase text-gold">
+        {accountName ?? "Mayorista"}
+      </p>
       <h1 className="font-bebas text-xl">Tu lista mayorista</h1>
-      <div className="mt-4 rounded-xl border border-gold/25 bg-white/5 p-3">
-        <p className="text-sm font-medium">Caja feliz 15x15x12</p>
-        <p className="text-xs text-white/55">Catálogo {formatCLP(6760)} → tramo 10+</p>
-        <p className="font-bebas text-lg text-gold">
-          {formatCLP(6084)}{" "}
-          <span className="font-outfit text-[0.65rem] text-amber-400">
-            EJEMPLO −10%
-          </span>
-        </p>
-      </div>
+      <label className="mt-3 block text-sm">
+        Cantidad de referencia (tramos EJEMPLO)
+        <input
+          type="number"
+          min={1}
+          value={refQty}
+          onChange={(e) => setRefQty(Number(e.target.value) || 1)}
+          className="mt-1 w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2"
+        />
+      </label>
+      <ul className="mt-4 space-y-2">
+        {lines.slice(0, 6).map((line) => (
+          <li
+            key={line.id}
+            className="rounded-xl border border-gold/25 bg-white/5 p-3"
+          >
+            <p className="text-sm font-medium">{line.name}</p>
+            <p className="text-xs text-white/55">
+              Catálogo {formatCLP(line.catalog_price)} · {line.tier_label}
+            </p>
+            <p className="font-bebas text-lg text-gold">
+              {formatCLP(line.wholesale_unit)}
+            </p>
+          </li>
+        ))}
+      </ul>
       <button
         type="button"
+        onClick={() => void repeatOrder()}
         className="mt-4 w-full rounded-xl border border-gold py-3 text-sm font-semibold text-gold"
       >
-        Repetir último pedido (EJEMPLO)
+        Repetir último pedido
       </button>
-      <button
-        type="button"
-        className="mt-2 w-full rounded-full bg-gold py-3 font-bold text-black"
+      <Link
+        href="/experiencia-wow/zona-cajas?v=producto"
+        className="mt-2 flex w-full justify-center rounded-full bg-gold py-3 font-bold text-black"
       >
-        Cotizar despacho RM (demo)
-      </button>
+        Ir a cajas
+      </Link>
+      {message && <p className="mt-3 text-[0.78rem] text-gold">{message}</p>}
     </div>
   );
 }

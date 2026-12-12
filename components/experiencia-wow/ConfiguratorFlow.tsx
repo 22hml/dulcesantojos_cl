@@ -9,8 +9,10 @@ import type {
   WowConcept,
 } from "@/lib/experiencia-wow/types";
 import { formatCLP } from "@/lib/experiencia-wow/catalog";
+import { buildServerCakeSelection } from "@/lib/experiencia/selection-map";
 import { isSupabaseStorageUrl } from "@/lib/image-optimization";
 import { useReducedMotion } from "./useReducedMotion";
+import type { DeliveryType } from "@/types/delivery";
 
 const STEPS: { id: ConfigStepId; label: string }[] = [
   { id: "tamano", label: "Tamaño" },
@@ -21,8 +23,6 @@ const STEPS: { id: ConfigStepId; label: string }[] = [
   { id: "fecha", label: "Fecha" },
   { id: "resumen", label: "Resumen" },
 ];
-
-const PRINT_FEE_EJEMPLO = 12000;
 
 type Selections = {
   sizeId?: string;
@@ -49,6 +49,22 @@ export default function ConfiguratorFlow({
   const [step, setStep] = useState<ConfigStepId>(initialStep);
   const [sel, setSel] = useState<Selections>({});
   const [printPreview, setPrintPreview] = useState<string | null>(null);
+  const [printStorageUrl, setPrintStorageUrl] = useState<string | null>(null);
+  const [printUploading, setPrintUploading] = useState(false);
+  const [dateInfo, setDateInfo] = useState<{
+    available: boolean;
+    used: number;
+    capacity: number;
+  } | null>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>("retiro");
+  const [streetAddress, setStreetAddress] = useState("");
+  const [comuna, setComuna] = useState("");
+  const [observaciones, setObservaciones] = useState("");
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   useEffect(() => {
     setStep(initialStep);
@@ -81,7 +97,7 @@ export default function ConfiguratorFlow({
     catalog.fillings.find((x) => x.id === sel.fillingId)?.priceDelta ?? 0;
   const decorDelta =
     catalog.decorStyles.find((x) => x.id === sel.decorId)?.priceDelta ?? 0;
-  const printDelta = printPreview ? PRINT_FEE_EJEMPLO : 0;
+  const printDelta = printStorageUrl ? catalog.printSurchargeClp : 0;
   const total = base + flavorDelta + fillDelta + decorDelta + printDelta;
   const deposit = Math.round((total * catalog.depositPercent) / 100);
 
@@ -99,18 +115,111 @@ export default function ConfiguratorFlow({
   const cardClass =
     "rounded-2xl border border-gold/25 bg-black/50 backdrop-blur-sm";
 
-  const onPrintFile = (file: File | null) => {
+  const onPrintFile = async (file: File | null) => {
     if (printPreview) URL.revokeObjectURL(printPreview);
     if (!file) {
       setPrintPreview(null);
+      setPrintStorageUrl(null);
       return;
     }
     setPrintPreview(URL.createObjectURL(file));
+    setPrintUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "cake-prints");
+      const res = await fetch("/api/experiencia/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo subir la foto");
+      setPrintStorageUrl(data.url as string);
+    } catch (e) {
+      setPrintStorageUrl(null);
+      setCheckoutError(
+        e instanceof Error ? e.message : "Error al subir imagen"
+      );
+    } finally {
+      setPrintUploading(false);
+    }
   };
+
+  useEffect(() => {
+    if (!sel.date) {
+      setDateInfo(null);
+      return;
+    }
+    fetch(`/api/experiencia/capacity?date=${sel.date}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (typeof data.available === "boolean") {
+          setDateInfo({
+            available: data.available,
+            used: data.used ?? 0,
+            capacity: data.capacity ?? 0,
+          });
+        }
+      })
+      .catch(() => setDateInfo(null));
+  }, [sel.date]);
 
   const advance = () => {
     if (stepIndex < STEPS.length - 1) setStep(STEPS[stepIndex + 1].id);
   };
+
+  async function handlePayDeposit() {
+    setCheckoutError(null);
+    if (!customerName.trim() || !customerPhone.trim() || !customerEmail.trim()) {
+      setCheckoutError("Completa nombre, teléfono y correo.");
+      return;
+    }
+    if (dateInfo && !dateInfo.available) {
+      setCheckoutError("No hay cupos para la fecha elegida.");
+      return;
+    }
+    if (printPreview && !printStorageUrl && printUploading) {
+      setCheckoutError("Espera a que termine de subir la foto.");
+      return;
+    }
+
+    setCheckoutLoading(true);
+    try {
+      const selection = buildServerCakeSelection(
+        catalog,
+        sel,
+        printStorageUrl
+      );
+      const res = await fetch("/api/experiencia/cake-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          selection,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerEmail: customerEmail.trim(),
+          deliveryType,
+          address: streetAddress.trim() || undefined,
+          comuna: comuna.trim() || undefined,
+          observaciones: observaciones.trim() || undefined,
+          clientOrigin:
+            typeof window !== "undefined" ? window.location.origin : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo iniciar el pago");
+      }
+      const url =
+        data.checkout_url || data.init_point || data.sandbox_init_point;
+      if (!url) throw new Error("Mercado Pago no devolvió URL");
+      window.location.href = url;
+    } catch (e) {
+      setCheckoutError(e instanceof Error ? e.message : "Error de checkout");
+    } finally {
+      setCheckoutLoading(false);
+    }
+  }
 
   return (
     <div className={shellClass}>
@@ -167,6 +276,8 @@ export default function ConfiguratorFlow({
           <PrintStep
             cardClass={cardClass}
             preview={printPreview}
+            surcharge={catalog.printSurchargeClp}
+            uploading={printUploading}
             reduced={reduced}
             onFile={onPrintFile}
           />
@@ -192,6 +303,16 @@ export default function ConfiguratorFlow({
                 className="mt-2 w-full rounded-lg border border-border bg-theme-input px-3 py-3 text-theme"
               />
             </label>
+            {dateInfo && sel.date && (
+              <p
+                className={`mt-2 text-[0.75rem] ${dateInfo.available ? "text-gray" : "text-red-400"}`}
+              >
+                Cupos {dateInfo.used}/{dateInfo.capacity} (EJEMPLO).{" "}
+                {dateInfo.available
+                  ? "Hay disponibilidad."
+                  : "Fecha sin cupo."}
+              </p>
+            )}
           </div>
         )}
         {step === "resumen" && (
@@ -201,7 +322,22 @@ export default function ConfiguratorFlow({
             sel={sel}
             total={total}
             deposit={deposit}
-            hasPrint={Boolean(printPreview)}
+            hasPrint={Boolean(printStorageUrl)}
+            customerName={customerName}
+            setCustomerName={setCustomerName}
+            customerPhone={customerPhone}
+            setCustomerPhone={setCustomerPhone}
+            customerEmail={customerEmail}
+            setCustomerEmail={setCustomerEmail}
+            deliveryType={deliveryType}
+            setDeliveryType={setDeliveryType}
+            streetAddress={streetAddress}
+            setStreetAddress={setStreetAddress}
+            comuna={comuna}
+            setComuna={setComuna}
+            observaciones={observaciones}
+            setObservaciones={setObservaciones}
+            checkoutError={checkoutError}
           />
         )}
       </div>
@@ -217,7 +353,10 @@ export default function ConfiguratorFlow({
           {step !== "resumen" ? (
             <button
               type="button"
-              disabled={!canAdvance(step, sel)}
+              disabled={
+                !canAdvance(step, sel) ||
+                (step === "fecha" && dateInfo !== null && !dateInfo.available)
+              }
               onClick={advance}
               className="rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-black disabled:opacity-40"
             >
@@ -226,15 +365,16 @@ export default function ConfiguratorFlow({
           ) : (
             <button
               type="button"
-              className="rounded-full bg-[#009ee3] px-4 py-2.5 text-sm font-bold text-white"
+              disabled={checkoutLoading}
+              onClick={() => void handlePayDeposit()}
+              className="rounded-full bg-[#009ee3] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
             >
-              Pagar abono {formatCLP(deposit)}
+              {checkoutLoading
+                ? "Redirigiendo…"
+                : `Pagar abono ${formatCLP(deposit)}`}
             </button>
           )}
         </div>
-        <p className="mt-1 text-center text-[0.6rem] text-gray">
-          UI prototipo · Mercado Pago sin conexión real
-        </p>
       </footer>
     </div>
   );
@@ -421,11 +561,15 @@ function DecorGrid({
 function PrintStep({
   cardClass,
   preview,
+  surcharge,
+  uploading,
   onFile,
   reduced,
 }: {
   cardClass: string;
   preview: string | null;
+  surcharge: number;
+  uploading: boolean;
   onFile: (f: File | null) => void;
   reduced: boolean;
 }) {
@@ -436,15 +580,19 @@ function PrintStep({
         <p className="mt-1 text-[0.75rem] text-gray">
           Sube tu foto para verla en la torta. Cargo ref.{" "}
           <span className="text-amber-400">
-            EJEMPLO +{formatCLP(PRINT_FEE_EJEMPLO)}
+            EJEMPLO +{formatCLP(surcharge)}
           </span>
         </p>
         <input
           type="file"
           accept="image/*"
           className="mt-3 w-full text-[0.75rem]"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+          disabled={uploading}
+          onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
         />
+        {uploading && (
+          <p className="mt-2 text-[0.72rem] text-gold">Subiendo foto…</p>
+        )}
       </div>
       <div
         className={`${cardClass} relative mx-auto aspect-square max-w-[280px] overflow-hidden`}
@@ -483,6 +631,21 @@ function Summary({
   total,
   deposit,
   hasPrint,
+  customerName,
+  setCustomerName,
+  customerPhone,
+  setCustomerPhone,
+  customerEmail,
+  setCustomerEmail,
+  deliveryType,
+  setDeliveryType,
+  streetAddress,
+  setStreetAddress,
+  comuna,
+  setComuna,
+  observaciones,
+  setObservaciones,
+  checkoutError,
 }: {
   cardClass: string;
   catalog: ExperienciaCatalog;
@@ -490,6 +653,21 @@ function Summary({
   total: number;
   deposit: number;
   hasPrint: boolean;
+  customerName: string;
+  setCustomerName: (v: string) => void;
+  customerPhone: string;
+  setCustomerPhone: (v: string) => void;
+  customerEmail: string;
+  setCustomerEmail: (v: string) => void;
+  deliveryType: DeliveryType;
+  setDeliveryType: (v: DeliveryType) => void;
+  streetAddress: string;
+  setStreetAddress: (v: string) => void;
+  comuna: string;
+  setComuna: (v: string) => void;
+  observaciones: string;
+  setObservaciones: (v: string) => void;
+  checkoutError: string | null;
 }) {
   const size = catalog.sizeOptions.find((x) => x.id === sel.sizeId);
   const flavor = catalog.cakeFlavors.find((x) => x.id === sel.flavorId);
@@ -524,19 +702,85 @@ function Summary({
           {catalog.depositPercent}% (
           {catalog.depositPercentOrigin.toUpperCase()})
         </strong>
-        : {formatCLP(deposit)} — saldo al retirar o despacho.
+        : {formatCLP(deposit)} — saldo {formatCLP(total - deposit)} al
+        retirar o despacho.
       </p>
-      <button
-        type="button"
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#009ee3] py-3.5 text-sm font-bold text-white"
-      >
-        Mercado Pago — abono (demo)
-      </button>
+      <div className="space-y-3 pt-2">
+        <label className="block text-[0.78rem]">
+          Nombre
+          <input
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+          />
+        </label>
+        <label className="block text-[0.78rem]">
+          Teléfono
+          <input
+            value={customerPhone}
+            onChange={(e) => setCustomerPhone(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+          />
+        </label>
+        <label className="block text-[0.78rem]">
+          Correo
+          <input
+            type="email"
+            value={customerEmail}
+            onChange={(e) => setCustomerEmail(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+          />
+        </label>
+        <label className="block text-[0.78rem]">
+          Entrega
+          <select
+            value={deliveryType}
+            onChange={(e) => setDeliveryType(e.target.value as DeliveryType)}
+            className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+          >
+            <option value="retiro">Retiro en tienda</option>
+            <option value="despacho">Despacho RM</option>
+            <option value="region">Envío a región</option>
+          </select>
+        </label>
+        {deliveryType !== "retiro" && (
+          <label className="block text-[0.78rem]">
+            Dirección
+            <input
+              value={streetAddress}
+              onChange={(e) => setStreetAddress(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+            />
+          </label>
+        )}
+        {deliveryType === "despacho" && (
+          <label className="block text-[0.78rem]">
+            Comuna
+            <input
+              value={comuna}
+              onChange={(e) => setComuna(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+            />
+          </label>
+        )}
+        <label className="block text-[0.78rem]">
+          Observaciones
+          <textarea
+            value={observaciones}
+            onChange={(e) => setObservaciones(e.target.value)}
+            rows={2}
+            className="mt-1 w-full rounded-lg border border-border bg-theme-input px-3 py-2 text-theme"
+          />
+        </label>
+      </div>
+      {checkoutError && (
+        <p className="text-[0.75rem] text-red-400">{checkoutError}</p>
+      )}
       <Link
         href="/"
         className="block text-center text-[0.72rem] text-gray underline"
       >
-        Volver al sitio actual
+        Volver al inicio
       </Link>
     </div>
   );

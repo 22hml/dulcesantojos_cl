@@ -1,4 +1,5 @@
 import type { Product } from "@/types";
+import { EXPERIENCIA_CONFIG_EJEMPLO } from "@/lib/experiencia-config";
 import type { ExperienciaCatalog, DecorStyleOption, ConfigOption } from "./types";
 
 const TAG_EJEMPLO = "EJEMPLO";
@@ -157,9 +158,10 @@ export function buildExperienciaCatalog(
               imageUrl: heroImage,
             }) as DecorStyleOption,
           ],
-    leadTimeDaysMin: 3,
-    depositPercent: 40,
+    leadTimeDaysMin: EXPERIENCIA_CONFIG_EJEMPLO.lead_time_days_min,
+    depositPercent: EXPERIENCIA_CONFIG_EJEMPLO.deposit_percent,
     depositPercentOrigin: "ejemplo",
+    printSurchargeClp: EXPERIENCIA_CONFIG_EJEMPLO.print_surcharge_clp,
   };
 }
 

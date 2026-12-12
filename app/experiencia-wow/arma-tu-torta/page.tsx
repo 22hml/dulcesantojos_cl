@@ -1,4 +1,5 @@
 import ConfiguratorFlow from "@/components/experiencia-wow/ConfiguratorFlow";
+import ExperienciaSubShell from "@/components/experiencia-wow/ExperienciaSubShell";
 import { getExperienciaCatalog } from "@/lib/experiencia-wow/data";
 import type { ConfigStepId } from "@/lib/experiencia-wow/types";
 
@@ -22,14 +23,16 @@ export default async function ArmaTuTortaPage({ searchParams }: Props) {
   const initialStep =
     pasoRaw && STEPS.includes(pasoRaw as ConfigStepId)
       ? (pasoRaw as ConfigStepId)
-      : "resumen";
+      : "tamano";
 
   return (
-    <ConfiguratorFlow
-      concepto="a"
-      catalog={catalog}
-      initialStep={initialStep}
-      seedDemo={searchParams.seed === "1" || initialStep === "resumen"}
-    />
+    <ExperienciaSubShell title="Arma tu torta">
+      <ConfiguratorFlow
+        concepto="a"
+        catalog={catalog}
+        initialStep={initialStep}
+        seedDemo={searchParams.seed === "1"}
+      />
+    </ExperienciaSubShell>
   );
 }

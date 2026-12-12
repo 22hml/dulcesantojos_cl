@@ -34,4 +34,5 @@ export type ExperienciaCatalog = {
   leadTimeDaysMin: number;
   depositPercent: number;
   depositPercentOrigin: CatalogOrigin;
+  printSurchargeClp: number;
 };

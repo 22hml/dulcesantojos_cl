@@ -4,7 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Product } from "@/types";
+import { useCart } from "@/context/CartContext";
+import {
+  EXPERIENCIA_CONFIG_EJEMPLO,
+  applyVolumeDiscount,
+} from "@/lib/experiencia-config";
 import { formatCLP } from "@/lib/experiencia-wow/catalog";
+import { setLineMetaForProduct } from "@/lib/experiencia/line-meta";
 import { isSupabaseStorageUrl } from "@/lib/image-optimization";
 import { cajaProducts } from "@/lib/experiencia-wow/shop-data";
 
@@ -14,6 +20,11 @@ const USES = [
   { id: "alfajores", label: "Alfajores", emoji: "🍪" },
 ] as const;
 
+const VOL_CFG = {
+  vol3: EXPERIENCIA_CONFIG_EJEMPLO.volume_discount_3_pct,
+  vol5: EXPERIENCIA_CONFIG_EJEMPLO.volume_discount_5_pct,
+};
+
 type Props = {
   products: Product[];
   view: "finder" | "producto";
@@ -21,15 +32,15 @@ type Props = {
 
 export default function ZonaCajasScreen({ products, view }: Props) {
   const cajas = useMemo(() => cajaProducts(products), [products]);
+  const { addItem, setQty, openCart } = useCart();
   const [use, setUse] = useState<(typeof USES)[number]["id"]>("torta");
   const picked = cajas[0]?.id ?? 0;
-  const [qty, setQty] = useState(2);
+  const [qty, setQtyLocal] = useState(2);
 
   const product = cajas.find((p) => p.id === picked) ?? cajas[0];
   const packs = qty;
   const lineTotal = product ? product.price * packs : 0;
-  const volumeHint =
-    packs >= 5 ? "−5% volumen EJEMPLO" : packs >= 3 ? "−3% volumen EJEMPLO" : null;
+  const discounted = applyVolumeDiscount(lineTotal, packs, VOL_CFG);
 
   if (view === "finder") {
     return (
@@ -108,6 +119,19 @@ export default function ZonaCajasScreen({ products, view }: Props) {
     );
   }
 
+  function addPackToCart() {
+    if (!product) return;
+    const unitPrice = Math.round(discounted.total / packs);
+    addItem({ ...product, price: unitPrice });
+    setQty(product.id, packs);
+    if (discounted.label) {
+      setLineMetaForProduct(product.id, {
+        volumeDiscountLabel: discounted.label,
+      });
+    }
+    openCart();
+  }
+
   return (
     <div className="px-4 py-6 pb-8">
       <h1 className="font-bebas text-xl text-gold">Tu pack de cajas</h1>
@@ -135,20 +159,23 @@ export default function ZonaCajasScreen({ products, view }: Props) {
           min={1}
           max={10}
           value={qty}
-          onChange={(e) => setQty(Number(e.target.value))}
+          onChange={(e) => setQtyLocal(Number(e.target.value))}
           className="mt-2 w-full accent-gold"
         />
         <span className="text-gold">{packs} packs</span>
       </label>
-      {volumeHint && (
-        <p className="mt-1 text-[0.68rem] text-amber-400">{volumeHint}</p>
+      {discounted.label && (
+        <p className="mt-1 text-[0.68rem] text-amber-400">{discounted.label}</p>
       )}
-      <p className="mt-4 font-bebas text-2xl text-gold">{formatCLP(lineTotal)}</p>
+      <p className="mt-4 font-bebas text-2xl text-gold">
+        {formatCLP(discounted.total)}
+      </p>
       <button
         type="button"
+        onClick={addPackToCart}
         className="mt-4 w-full rounded-full bg-gold py-3 font-bold text-black"
       >
-        Agregar al carrito (demo)
+        Agregar al carrito
       </button>
       <Link
         href="/experiencia-wow/mayorista"
