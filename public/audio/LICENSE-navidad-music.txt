@@ -1,0 +1,6 @@
+Track: Stille Nacht, heilige Nacht (Silent Night / Noche de Paz)
+Recording: Polyphon music box (ca. 1880), digitized 2005
+Source: https://commons.wikimedia.org/wiki/File:Stille_Nacht.ogg
+License: Public domain (PD-old; work free of known copyright restrictions)
+File in site: public/audio/navidad-instrumental.mp3
+Note: Site copy is a ~50s mono loop-friendly excerpt at 96 kbps, derived from the Commons OGG for smaller size.

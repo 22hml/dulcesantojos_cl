@@ -12,6 +12,9 @@ import CartLayer from "@/components/CartLayer";
 import { getHomeData } from "@/lib/home-data";
 import SeasonalNavidadSection from "@/components/SeasonalNavidadSection";
 import { isNavidadSeasonActive } from "@/lib/seasonal";
+import { buildNavidadCakeGallery } from "@/lib/navidad-cake-gallery";
+import { isNavidadFestiveEnabled } from "@/lib/navidad-festive";
+import ChristmasMusicToggle from "@/components/navidad/ChristmasMusicToggle";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -22,13 +25,21 @@ export const revalidate = 120;
 export default async function Home() {
   const { products, heroItems, demoMode } = await getHomeData();
   const showNavidad = isNavidadSeasonActive();
+  const festive = showNavidad && isNavidadFestiveEnabled();
+  const galleryItems = festive ? buildNavidadCakeGallery(products) : [];
 
   return (
     <>
       <Navbar />
       <main>
-        <HeroFull initialItems={heroItems} />
-        {showNavidad && <SeasonalNavidadSection products={products} />}
+        <HeroFull initialItems={heroItems} festive={festive} />
+        {showNavidad && (
+          <SeasonalNavidadSection
+            products={products}
+            galleryItems={galleryItems}
+            festive={festive}
+          />
+        )}
         <TrustBar />
         <MarqueeBar />
         <Catalog initialProducts={products} demoMode={demoMode} />
@@ -38,6 +49,7 @@ export default async function Home() {
       </main>
       <SiteFooter />
       <CartLayer />
+      {festive && <ChristmasMusicToggle />}
     </>
   );
 }
