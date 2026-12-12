@@ -1,13 +1,5 @@
-"use client";
-
-import { useNavidadDesign } from "./NavidadDesignProvider";
-
 export default function ChristmasLights({ className = "" }: { className?: string }) {
-  const variant = useNavidadDesign();
-  if (!variant || variant === "a") return null;
-
-  const count = variant === "b" ? 16 : 11;
-  const bright = variant === "b";
+  const count = 16;
 
   return (
     <div
@@ -17,12 +9,9 @@ export default function ChristmasLights({ className = "" }: { className?: string
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className={`navidad-light-bulb h-2 w-2 rounded-full ${
-            bright ? "navidad-light-bulb--bright" : ""
-          }`}
+          className="navidad-light-bulb navidad-light-bulb--bright h-2 w-2 rounded-full"
           style={{
-            backgroundColor:
-              i % 2 === 0 ? "var(--gold)" : bright ? "#e74c3c" : "#f8f8f8",
+            backgroundColor: i % 2 === 0 ? "var(--gold)" : "#e74c3c",
             animationDelay: `${(i % 5) * 0.35}s`,
           }}
         />

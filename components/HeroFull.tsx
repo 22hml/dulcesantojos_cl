@@ -20,9 +20,11 @@ const STATS = [
 
 type Props = {
   initialItems: HeroGridItem[];
+  /** Decoración navideña festiva (temporada + flag de diseño). */
+  festive?: boolean;
 };
 
-export default function HeroFull({ initialItems }: Props) {
+export default function HeroFull({ initialItems, festive = false }: Props) {
   const { scrollToCatalog } = useShopMode();
   const [heroBg, setHeroBg] = useState(false);
 
@@ -67,7 +69,7 @@ export default function HeroFull({ initialItems }: Props) {
       className="relative border-b border-border pb-8 pt-[7.5rem] sm:pb-10 md:pt-[7.25rem] lg:flex lg:max-h-[85vh] lg:min-h-0 lg:items-start lg:overflow-hidden lg:pb-2 lg:pt-[68px]"
       style={backgroundStyle}
     >
-      <HeroChristmasDecor />
+      <HeroChristmasDecor enabled={festive} />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-[5%] py-5 sm:gap-6 sm:py-8 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 lg:py-8">
         <div className="min-w-0">
           <span className="mb-3 inline-flex rounded-sm border border-gold/25 px-3 py-1 text-[0.65rem] font-medium uppercase tracking-[0.18em] text-gold sm:mb-4 sm:px-4 sm:py-1.5 sm:text-[0.68rem]">
@@ -118,7 +120,7 @@ export default function HeroFull({ initialItems }: Props) {
         </div>
 
         <div className="mx-auto w-full max-w-[min(100%,22rem)] shrink-0 sm:max-w-md lg:max-w-none lg:mx-0">
-          <HeroGridChristmasFrame>
+          <HeroGridChristmasFrame enabled={festive}>
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
               {slots.map((item) => (
                 <HeroCell key={item.key} item={item} />

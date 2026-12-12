@@ -1,15 +1,9 @@
-"use client";
-
-import type { NavidadDesignVariant } from "@/lib/navidad-design";
-
 type Props = {
-  variant: NavidadDesignVariant;
   className?: string;
 };
 
-export default function ChristmasGarland({ variant, className = "" }: Props) {
-  const dense = variant === "b";
-  const bulbs = dense ? 14 : 10;
+export default function ChristmasGarland({ className = "" }: Props) {
+  const bulbs = 14;
 
   return (
     <svg
@@ -29,19 +23,13 @@ export default function ChristmasGarland({ variant, className = "" }: Props) {
         const x = 12 + (i * (376 / (bulbs - 1)));
         const y = 14 + Math.sin(i * 0.9) * 5;
         const fill =
-          variant === "a"
-            ? "#e8a820"
-            : i % 3 === 0
-              ? "#e8a820"
-              : i % 3 === 1
-                ? "#c41e3a"
-                : "#f5f5f5";
+          i % 3 === 0 ? "#e8a820" : i % 3 === 1 ? "#c41e3a" : "#f5f5f5";
         return (
           <circle
             key={i}
             cx={x}
             cy={y}
-            r={dense ? 3.2 : 2.8}
+            r={3.2}
             fill={fill}
             opacity={0.85}
           />

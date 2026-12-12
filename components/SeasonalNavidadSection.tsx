@@ -2,14 +2,13 @@ import Link from "next/link";
 import { formatCLP } from "@/lib/format";
 import { pickNavidadHighlightProducts } from "@/lib/navidad-highlights";
 import type { NavidadGalleryItem } from "@/lib/navidad-cake-gallery";
-import type { NavidadDesignVariant } from "@/lib/navidad-design";
 import NavidadCakeGallery from "@/components/navidad/NavidadCakeGallery";
 import type { Product } from "@/types";
 
 type Props = {
   products: Product[];
   galleryItems?: NavidadGalleryItem[];
-  festiveVariant?: NavidadDesignVariant | null;
+  festive?: boolean;
 };
 
 const CATEGORY_LINKS = [
@@ -19,27 +18,22 @@ const CATEGORY_LINKS = [
   { href: "/tortas", label: "Tortas a pedido" },
 ] as const;
 
-function sectionSurface(variant: NavidadDesignVariant | null | undefined) {
-  if (variant === "b") {
-    return "border-y border-red-900/25 bg-gradient-to-b from-red-950/25 via-gold/10 to-theme-base";
-  }
-  if (variant === "c") {
-    return "border-y border-gold/30 bg-gradient-to-b from-gold/15 via-theme-base to-theme-base";
-  }
-  return "border-y border-gold/20 bg-gradient-to-b from-gold/10 via-theme-base to-theme-base";
-}
+const FESTIVE_SECTION =
+  "border-y border-red-900/25 bg-gradient-to-b from-red-950/25 via-gold/10 to-theme-base";
+const DEFAULT_SECTION =
+  "border-y border-gold/20 bg-gradient-to-b from-gold/10 via-theme-base to-theme-base";
 
 export default function SeasonalNavidadSection({
   products,
   galleryItems = [],
-  festiveVariant = null,
+  festive = false,
 }: Props) {
   const highlights = pickNavidadHighlightProducts(products);
 
   return (
     <section
       id="navidad-section"
-      className={`${sectionSurface(festiveVariant)} px-[4%] py-12 sm:px-[5%] sm:py-16`}
+      className={`${festive ? FESTIVE_SECTION : DEFAULT_SECTION} px-[4%] py-12 sm:px-[5%] sm:py-16`}
       aria-labelledby="navidad-heading"
     >
       <div className="mx-auto max-w-6xl">
@@ -61,7 +55,7 @@ export default function SeasonalNavidadSection({
 
         <NavidadCategoryLinks />
 
-        {galleryItems.length > 0 && (
+        {festive && galleryItems.length > 0 && (
           <NavidadCakeGallery items={galleryItems} />
         )}
 
