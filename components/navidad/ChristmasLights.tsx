@@ -11,7 +11,12 @@ export default function ChristmasLights({ className = "" }: { className?: string
           key={i}
           className="navidad-light-bulb navidad-light-bulb--bright h-2 w-2 rounded-full"
           style={{
-            backgroundColor: i % 2 === 0 ? "var(--gold)" : "#e74c3c",
+            backgroundColor:
+              i % 3 === 0
+                ? "var(--gold)"
+                : i % 3 === 1
+                  ? "#ef4444"
+                  : "#4ade80",
             animationDelay: `${(i % 5) * 0.35}s`,
           }}
         />

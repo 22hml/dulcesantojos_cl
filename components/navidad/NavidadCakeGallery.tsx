@@ -24,13 +24,13 @@ export default function NavidadCakeGallery({ items }: Props) {
           Ver tortas a pedido →
         </Link>
       </div>
-      <ul className="flex gap-3 overflow-x-auto rounded-lg border border-red-900/30 bg-red-950/10 p-3 pb-2 snap-x snap-mandatory">
+      <ul className="flex gap-3 overflow-x-auto rounded-lg border border-red-500/40 bg-gradient-to-r from-red-950/40 via-theme-card/80 to-green-950/35 p-3 pb-2 ring-1 ring-green-600/20 snap-x snap-mandatory">
         {items.map((item) => (
           <li
             key={item.id}
             className="w-[min(42vw,9.5rem)] shrink-0 snap-start sm:w-[10.5rem]"
           >
-            <figure className="overflow-hidden rounded-lg border border-red-900/35 bg-theme-card">
+            <figure className="overflow-hidden rounded-lg border border-red-500/45 bg-theme-card shadow-[0_0_0_1px_rgba(74,222,128,0.15)]">
               <div className="relative aspect-[4/5] w-full">
                 <Image
                   src={item.imageUrl}

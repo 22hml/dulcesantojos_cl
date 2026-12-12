@@ -31,7 +31,7 @@ export function HeroGridChristmasFrame({
 
   return (
     <div className="relative">
-      <div className="rounded-xl bg-gradient-to-br from-red-900/40 via-gold/20 to-green-900/30 p-1 shadow-[0_0_24px_rgba(232,168,32,0.12)]">
+      <div className="rounded-xl bg-gradient-to-br from-red-700/50 via-gold/30 to-green-700/45 p-1.5 shadow-[0_0_28px_rgba(239,68,68,0.18),0_0_20px_rgba(74,222,128,0.1)] ring-1 ring-red-500/25">
         {children}
       </div>
     </div>

@@ -19,7 +19,7 @@ const CATEGORY_LINKS = [
 ] as const;
 
 const FESTIVE_SECTION =
-  "border-y border-red-900/25 bg-gradient-to-b from-red-950/25 via-gold/10 to-theme-base";
+  "border-y border-red-500/35 bg-gradient-to-b from-red-950/50 via-gold/12 to-green-950/40";
 const DEFAULT_SECTION =
   "border-y border-gold/20 bg-gradient-to-b from-gold/10 via-theme-base to-theme-base";
 
