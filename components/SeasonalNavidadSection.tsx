@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { formatCLP } from "@/lib/format";
 import { pickNavidadHighlightProducts } from "@/lib/navidad-highlights";
+import type { NavidadGalleryItem } from "@/lib/navidad-cake-gallery";
+import type { NavidadDesignVariant } from "@/lib/navidad-design";
+import NavidadCakeGallery from "@/components/navidad/NavidadCakeGallery";
 import type { Product } from "@/types";
 
 type Props = {
   products: Product[];
+  galleryItems?: NavidadGalleryItem[];
+  festiveVariant?: NavidadDesignVariant | null;
 };
 
 const CATEGORY_LINKS = [
@@ -14,12 +19,27 @@ const CATEGORY_LINKS = [
   { href: "/tortas", label: "Tortas a pedido" },
 ] as const;
 
-export default function SeasonalNavidadSection({ products }: Props) {
+function sectionSurface(variant: NavidadDesignVariant | null | undefined) {
+  if (variant === "b") {
+    return "border-y border-red-900/25 bg-gradient-to-b from-red-950/25 via-gold/10 to-theme-base";
+  }
+  if (variant === "c") {
+    return "border-y border-gold/30 bg-gradient-to-b from-gold/15 via-theme-base to-theme-base";
+  }
+  return "border-y border-gold/20 bg-gradient-to-b from-gold/10 via-theme-base to-theme-base";
+}
+
+export default function SeasonalNavidadSection({
+  products,
+  galleryItems = [],
+  festiveVariant = null,
+}: Props) {
   const highlights = pickNavidadHighlightProducts(products);
 
   return (
     <section
-      className="border-y border-gold/20 bg-gradient-to-b from-gold/10 via-theme-base to-theme-base px-[4%] py-12 sm:px-[5%] sm:py-16"
+      id="navidad-section"
+      className={`${sectionSurface(festiveVariant)} px-[4%] py-12 sm:px-[5%] sm:py-16`}
       aria-labelledby="navidad-heading"
     >
       <div className="mx-auto max-w-6xl">
@@ -40,6 +60,10 @@ export default function SeasonalNavidadSection({ products }: Props) {
         </p>
 
         <NavidadCategoryLinks />
+
+        {galleryItems.length > 0 && (
+          <NavidadCakeGallery items={galleryItems} />
+        )}
 
         {highlights.length > 0 && (
           <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

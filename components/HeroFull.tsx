@@ -5,6 +5,9 @@ import Image from "next/image";
 import { useShopMode } from "@/context/ShopModeContext";
 import { isSupabaseStorageUrl } from "@/lib/image-optimization";
 import type { HeroGridItem } from "@/types/hero";
+import HeroChristmasDecor, {
+  HeroGridChristmasFrame,
+} from "@/components/navidad/HeroChristmasDecor";
 
 const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER;
 
@@ -60,9 +63,11 @@ export default function HeroFull({ initialItems }: Props) {
 
   return (
     <section
+      id="hero-inicio"
       className="relative border-b border-border pb-8 pt-[7.5rem] sm:pb-10 md:pt-[7.25rem] lg:flex lg:max-h-[85vh] lg:min-h-0 lg:items-start lg:overflow-hidden lg:pb-2 lg:pt-[68px]"
       style={backgroundStyle}
     >
+      <HeroChristmasDecor />
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-[5%] py-5 sm:gap-6 sm:py-8 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 lg:py-8">
         <div className="min-w-0">
           <span className="mb-3 inline-flex rounded-sm border border-gold/25 px-3 py-1 text-[0.65rem] font-medium uppercase tracking-[0.18em] text-gold sm:mb-4 sm:px-4 sm:py-1.5 sm:text-[0.68rem]">
@@ -113,11 +118,13 @@ export default function HeroFull({ initialItems }: Props) {
         </div>
 
         <div className="mx-auto w-full max-w-[min(100%,22rem)] shrink-0 sm:max-w-md lg:max-w-none lg:mx-0">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {slots.map((item) => (
-              <HeroCell key={item.key} item={item} />
-            ))}
-          </div>
+          <HeroGridChristmasFrame>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              {slots.map((item) => (
+                <HeroCell key={item.key} item={item} />
+              ))}
+            </div>
+          </HeroGridChristmasFrame>
           <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-[0.68rem] font-medium text-white/55 lg:hidden">
             {STATS.map((stat, i) => (
               <span key={stat} className="inline-flex items-center gap-2">

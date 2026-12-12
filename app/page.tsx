@@ -12,6 +12,15 @@ import CartLayer from "@/components/CartLayer";
 import { getHomeData } from "@/lib/home-data";
 import SeasonalNavidadSection from "@/components/SeasonalNavidadSection";
 import { isNavidadSeasonActive } from "@/lib/seasonal";
+import { buildNavidadCakeGallery } from "@/lib/navidad-cake-gallery";
+import {
+  isNavidadDesignEnabled,
+  NAVIDAD_DESIGN_QUERY,
+  parseNavidadDesignVariant,
+} from "@/lib/navidad-design";
+import { NavidadDesignProvider } from "@/components/navidad/NavidadDesignProvider";
+import ChristmasMusicToggle from "@/components/navidad/ChristmasMusicToggle";
+import { PRODUCTION_HERO_PREVIEW } from "@/lib/hero-preview-fallback";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -19,16 +28,41 @@ export const metadata: Metadata = {
 
 export const revalidate = 120;
 
-export default async function Home() {
-  const { products, heroItems, demoMode } = await getHomeData();
-  const showNavidad = isNavidadSeasonActive();
+type HomeProps = {
+  searchParams?: Record<string, string | string[] | undefined>;
+};
 
-  return (
+export default async function Home({ searchParams }: HomeProps) {
+  const { products, heroItems: loadedHero, demoMode } = await getHomeData();
+  const designEnabled = isNavidadDesignEnabled();
+  const heroItems =
+    demoMode && designEnabled ? PRODUCTION_HERO_PREVIEW : loadedHero;
+  const showNavidad = isNavidadSeasonActive();
+  const rawDesign =
+    typeof searchParams?.[NAVIDAD_DESIGN_QUERY] === "string"
+      ? searchParams[NAVIDAD_DESIGN_QUERY]
+      : undefined;
+  const festiveVariant =
+    showNavidad && designEnabled
+      ? parseNavidadDesignVariant(rawDesign)
+      : null;
+  const galleryItems =
+    showNavidad && designEnabled
+      ? buildNavidadCakeGallery(products)
+      : [];
+
+  const page = (
     <>
       <Navbar />
       <main>
         <HeroFull initialItems={heroItems} />
-        {showNavidad && <SeasonalNavidadSection products={products} />}
+        {showNavidad && (
+          <SeasonalNavidadSection
+            products={products}
+            galleryItems={galleryItems}
+            festiveVariant={festiveVariant}
+          />
+        )}
         <TrustBar />
         <MarqueeBar />
         <Catalog initialProducts={products} demoMode={demoMode} />
@@ -38,6 +72,17 @@ export default async function Home() {
       </main>
       <SiteFooter />
       <CartLayer />
+      {showNavidad && designEnabled && <ChristmasMusicToggle />}
     </>
   );
+
+  if (festiveVariant) {
+    return (
+      <NavidadDesignProvider variant={festiveVariant}>
+        {page}
+      </NavidadDesignProvider>
+    );
+  }
+
+  return page;
 }
