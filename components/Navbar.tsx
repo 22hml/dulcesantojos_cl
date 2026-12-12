@@ -3,11 +3,10 @@
 import Link from "next/link";
 import BrandLogo from "@/components/BrandLogo";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { buildConsultWhatsAppUrl } from "@/lib/whatsapp";
 import { useCart } from "@/context/CartContext";
 import { useShopMode, type ShopMode } from "@/context/ShopModeContext";
 import { useTheme } from "@/context/ThemeContext";
-
-const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER;
 
 function ModeToggle({
   mode,
@@ -56,6 +55,7 @@ export default function Navbar() {
   const { itemCount, openCart } = useCart();
   const { mode, setMode, scrollToCatalog } = useShopMode();
   const { theme, toggleTheme } = useTheme();
+  const waHref = buildConsultWhatsAppUrl();
 
   function handleModeChange(next: ShopMode) {
     setMode(next);
@@ -87,9 +87,9 @@ export default function Navbar() {
           >
             {theme === "dark" ? "☀️" : "🌙"}
           </button>
-          {waNumber && (
+          {waHref && (
             <a
-              href={`https://wa.me/${waNumber}?text=${encodeURIComponent("Hola! Quiero consultar sobre Dulces Antojos 🎂")}`}
+              href={waHref}
               target="_blank"
               rel="noopener noreferrer"
               className="flex h-9 w-9 items-center justify-center rounded border border-wa/30 text-wa transition hover:border-wa hover:bg-wa/10"

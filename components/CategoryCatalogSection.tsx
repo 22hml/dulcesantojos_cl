@@ -5,6 +5,8 @@ import { useShopMode } from "@/context/ShopModeContext";
 import type { Product } from "@/types";
 import type { CategoryPageView } from "@/lib/seo/categories";
 import ProductCard from "./ProductCard";
+import CategoryFaq from "./CategoryFaq";
+import CategoryEmptyTortas from "./CategoryEmptyTortas";
 
 type Props = {
   config: CategoryPageView;
@@ -47,13 +49,17 @@ export default function CategoryCatalogSection({
       )}
 
       {products.length === 0 ? (
-        <p className="py-16 text-center text-gray">
-          Pronto tendremos productos en esta categoría. Mientras tanto,{" "}
-          <a href="/#catalogo" className="text-gold hover:underline">
-            revisa el catálogo completo
-          </a>{" "}
-          o escríbenos por WhatsApp.
-        </p>
+        config.slug === "tortas" ? (
+          <CategoryEmptyTortas />
+        ) : (
+          <p className="py-16 text-center text-gray">
+            Pronto tendremos productos en esta categoría. Mientras tanto,{" "}
+            <a href="/#catalogo" className="text-gold hover:underline">
+              revisa el catálogo completo
+            </a>{" "}
+            o escríbenos por WhatsApp.
+          </p>
+        )
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))] gap-px border border-border bg-border">
           {products.map((product) => (
@@ -61,6 +67,8 @@ export default function CategoryCatalogSection({
           ))}
         </div>
       )}
+
+      <CategoryFaq faqs={config.faqs} />
     </section>
   );
 }

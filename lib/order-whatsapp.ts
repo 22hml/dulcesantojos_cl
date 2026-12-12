@@ -1,4 +1,5 @@
 import { formatCLP } from "@/lib/format";
+import { getWhatsAppDigits } from "@/lib/whatsapp";
 import type { DeliveryType } from "@/types/delivery";
 
 /** Emojis como escapes Unicode (evita corrupción de encoding en build/Windows). */
@@ -129,7 +130,7 @@ export function buildOrderWhatsAppUrl(
   order: OrderWhatsAppInput,
   opts?: OrderWhatsAppOptions
 ): string | null {
-  const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER?.replace(/\D/g, "");
+  const waNumber = getWhatsAppDigits();
   if (!waNumber || order.items.length === 0) return null;
   const text = buildOrderWhatsAppMessage(order, opts);
   return `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
