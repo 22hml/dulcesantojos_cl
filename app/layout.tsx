@@ -7,6 +7,7 @@ import { CartProvider } from "@/context/CartContext";
 import { ShopModeProvider } from "@/context/ShopModeContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { buildBakeryJsonLd } from "@/lib/seo/site";
+import FloatingWhatsApp from "@/components/FloatingWhatsApp";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -86,7 +87,10 @@ export default function RootLayout({
         <JsonLd data={buildBakeryJsonLd()} />
         <ThemeProvider>
           <ShopModeProvider>
-            <CartProvider>{children}</CartProvider>
+            <CartProvider>
+              {children}
+              <FloatingWhatsApp />
+            </CartProvider>
           </ShopModeProvider>
         </ThemeProvider>
         <Analytics />

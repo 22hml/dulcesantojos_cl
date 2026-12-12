@@ -13,6 +13,7 @@ import {
   getCategoryPageView,
 } from "@/lib/seo/categories";
 import { buildProductJsonLd } from "@/lib/seo/product-jsonld";
+import { buildFaqPageJsonLd } from "@/lib/seo/faq-jsonld";
 
 type Props = {
   params: { categorySlug: string };
@@ -50,9 +51,11 @@ export default async function CategoryPage({ params }: Props) {
   const path = `/${view.slug}`;
 
   const productLd = categoryProducts.map((p) => buildProductJsonLd(p, path));
+  const faqLd = buildFaqPageJsonLd(config.faqs, path);
 
   return (
     <>
+      <JsonLd data={faqLd} />
       {productLd.length > 0 && (
         <JsonLd data={productLd.length === 1 ? productLd[0] : productLd} />
       )}
