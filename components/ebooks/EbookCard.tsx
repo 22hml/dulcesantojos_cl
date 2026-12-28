@@ -39,6 +39,26 @@ function ZoomIcon({ className = "" }: { className?: string }) {
   );
 }
 
+function PdfPreviewIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6M9 13h6M9 17h4" />
+    </svg>
+  );
+}
+
 export default function EbookCard({ ebook, itemBadge }: Props) {
   const { addEbook, ebookCart } = useCart();
   const [coverOpen, setCoverOpen] = useState(false);
@@ -157,8 +177,9 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
             <button
               type="button"
               onClick={() => setPdfPreviewOpen(true)}
-              className="mt-3 text-[0.68rem] font-semibold uppercase tracking-wider text-gold/90 underline-offset-2 hover:text-gold hover:underline"
+              className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-full border border-gold/25 bg-theme-elevated/40 px-3 py-1.5 font-outfit text-[0.65rem] font-semibold uppercase tracking-wider text-gold/90 transition hover:border-gold/45 hover:bg-theme-elevated/70 hover:text-gold"
             >
+              <PdfPreviewIcon />
               Vista previa PDF
             </button>
           )}
