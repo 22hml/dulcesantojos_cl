@@ -1,34 +1,75 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useCart } from "@/context/CartContext";
 import { formatCLP } from "@/lib/format";
 import {
-  formatPromoEndBadge,
+  formatCompactPromoBadge,
   getEffectivePriceClp,
   isPromoActive,
 } from "@/lib/ebook-pricing";
 import { buildEbookUsdWhatsAppUrl } from "@/lib/ebook-whatsapp";
-import type { PublicEbook } from "@/types/ebook";
 import { isSupabaseStorageUrl } from "@/lib/image-optimization";
-import EbookCheckoutModal from "@/components/ebooks/EbookCheckoutModal";
+import type { PublicEbook } from "@/types/ebook";
+import EbookCoverModal from "@/components/ebooks/EbookCoverModal";
+import EbookPdfPreviewModal from "@/components/ebooks/EbookPdfPreviewModal";
 
 type Props = {
   ebook: PublicEbook;
   itemBadge?: string | null;
 };
 
+function ZoomIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={className}
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="M21 21l-4.35-4.35M11 8v6M8 11h6" />
+    </svg>
+  );
+}
+
 export default function EbookCard({ ebook, itemBadge }: Props) {
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const { addEbook, ebookCart } = useCart();
+  const [coverOpen, setCoverOpen] = useState(false);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [descriptionCanExpand, setDescriptionCanExpand] = useState(false);
+  const descriptionRef = useRef<HTMLSpanElement>(null);
+
   const price = getEffectivePriceClp(ebook);
   const promoOn = isPromoActive(ebook);
-  const promoBadge = promoOn ? formatPromoEndBadge(ebook.promo_ends_at) : null;
+  const promoBadge = promoOn ? formatCompactPromoBadge(ebook.promo_ends_at) : null;
   const badge = itemBadge?.trim() || promoBadge;
+  const inCart = Boolean(ebookCart[ebook.id]);
   const usdUrl =
     ebook.external_usd_url?.trim() ||
     (ebook.price_usd != null
       ? buildEbookUsdWhatsAppUrl(ebook.title, Number(ebook.price_usd))
       : null);
+
+  useEffect(() => {
+    const el = descriptionRef.current;
+    if (!el) return;
+    function updateOverflow() {
+      const node = descriptionRef.current;
+      if (!node) return;
+      setDescriptionCanExpand(node.scrollHeight > node.clientHeight + 2);
+    }
+    updateOverflow();
+    window.addEventListener("resize", updateOverflow);
+    return () => window.removeEventListener("resize", updateOverflow);
+  }, [ebook.description]);
 
   return (
     <>
@@ -58,9 +99,21 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
             E-book
           </span>
           {badge && (
-            <span className="pointer-events-none absolute right-3 top-3 max-w-[70%] rounded-sm bg-gold px-2.5 py-1 text-[0.62rem] font-bold uppercase leading-snug tracking-wider text-black">
+            <span className="pointer-events-none absolute right-2 top-2 max-w-[55%] truncate rounded-full bg-gold px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-wide text-black shadow-sm">
               {badge}
             </span>
+          )}
+
+          {ebook.cover_url && (
+            <button
+              type="button"
+              onClick={() => setCoverOpen(true)}
+              className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-2.5 py-1.5 font-outfit text-[0.65rem] font-medium text-white opacity-0 shadow-lg backdrop-blur-sm transition hover:bg-black/70 group-hover:opacity-100 max-sm:opacity-90"
+              aria-label={`Ver foto de ${ebook.title}`}
+            >
+              <ZoomIcon />
+              <span className="hidden sm:inline">Ver foto</span>
+            </button>
           )}
         </div>
 
@@ -72,10 +125,44 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
             {ebook.title}
           </h3>
           {ebook.description && (
-            <p className="mt-2 line-clamp-3 text-[0.82rem] font-light leading-relaxed text-gray">
-              {ebook.description}
-            </p>
+            <button
+              type="button"
+              onClick={() =>
+                descriptionCanExpand && setDescriptionOpen((open) => !open)
+              }
+              className={`mt-2 block w-full text-left ${
+                descriptionCanExpand ? "cursor-pointer" : "cursor-default"
+              }`}
+              aria-expanded={descriptionOpen}
+            >
+              <span
+                ref={descriptionRef}
+                className={`block whitespace-pre-line text-[0.82rem] font-light leading-relaxed text-gray ${
+                  descriptionOpen ? "" : "line-clamp-3"
+                }`}
+              >
+                {ebook.description}
+              </span>
+              {descriptionCanExpand && (
+                <span className="mt-1 block text-[0.65rem] font-semibold uppercase tracking-wider text-gold/80">
+                  {descriptionOpen
+                    ? "Ver menos"
+                    : "Ver descripción completa"}
+                </span>
+              )}
+            </button>
           )}
+
+          {ebook.has_pdf && (
+            <button
+              type="button"
+              onClick={() => setPdfPreviewOpen(true)}
+              className="mt-3 text-[0.68rem] font-semibold uppercase tracking-wider text-gold/90 underline-offset-2 hover:text-gold hover:underline"
+            >
+              Vista previa PDF
+            </button>
+          )}
+
           <div className="mt-5">
             <p className="text-[0.62rem] uppercase tracking-wider text-gray">
               Precio
@@ -96,10 +183,10 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
           </div>
           <button
             type="button"
-            onClick={() => setCheckoutOpen(true)}
+            onClick={() => addEbook(ebook, { openDrawer: true })}
             className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black"
           >
-            Comprar · Mercado Pago
+            {inCart ? "Ver en mi pedido" : "Agregar al carrito · MP"}
           </button>
           {ebook.price_usd != null && usdUrl && (
             <a
@@ -114,11 +201,18 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
         </div>
       </article>
 
-      {checkoutOpen && (
-        <EbookCheckoutModal
-          ebook={ebook}
-          priceClp={price}
-          onClose={() => setCheckoutOpen(false)}
+      {coverOpen && ebook.cover_url && (
+        <EbookCoverModal
+          title={ebook.title}
+          coverUrl={ebook.cover_url}
+          onClose={() => setCoverOpen(false)}
+        />
+      )}
+      {pdfPreviewOpen && (
+        <EbookPdfPreviewModal
+          ebookId={ebook.id}
+          title={ebook.title}
+          onClose={() => setPdfPreviewOpen(false)}
         />
       )}
     </>

@@ -12,7 +12,14 @@ function parseSlot(value: unknown): number | null {
 }
 
 function parseKind(value: unknown): HeroSlotKind | null {
-  if (value === "empty" || value === "product" || value === "custom") return value;
+  if (
+    value === "empty" ||
+    value === "product" ||
+    value === "custom" ||
+    value === "ebook"
+  ) {
+    return value;
+  }
   return null;
 }
 
@@ -76,6 +83,7 @@ export async function PUT(req: Request) {
       slot,
       kind: "product",
       product_id: productId,
+      ebook_id: null,
       image_url: product.image_url,
       caption: product.name,
       alt_text: product.name,
@@ -89,6 +97,43 @@ export async function PUT(req: Request) {
     await supabase.from("products").update({ hero_sort: slot }).eq("id", productId);
     revalidateTag("home-data");
     return NextResponse.json({ ok: true, slot, kind: "product" });
+  }
+
+  if (kind === "ebook") {
+    const ebookId = Number(body.ebook_id);
+    if (!Number.isInteger(ebookId)) {
+      return NextResponse.json({ error: "E-book inválido" }, { status: 400 });
+    }
+
+    const { data: ebook, error: eErr } = await supabase
+      .from("ebooks")
+      .select("id, title, cover_url, active")
+      .eq("id", ebookId)
+      .single();
+
+    if (eErr || !ebook) {
+      return NextResponse.json({ error: "E-book no encontrado" }, { status: 404 });
+    }
+
+    await clearHeroSortForSlot(supabase, slot);
+
+    const { error } = await supabase.from("hero_slots").upsert({
+      slot,
+      kind: "ebook",
+      product_id: null,
+      ebook_id: ebookId,
+      image_url: ebook.cover_url,
+      caption: ebook.title,
+      alt_text: ebook.title,
+      updated_at: new Date().toISOString(),
+    });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    revalidateTag("home-data");
+    return NextResponse.json({ ok: true, slot, kind: "ebook" });
   }
 
   if (kind === "custom") {
@@ -108,6 +153,7 @@ export async function PUT(req: Request) {
       slot,
       kind: "custom",
       product_id: null,
+      ebook_id: null,
       image_url: imageUrl,
       caption,
       alt_text: altText,
@@ -127,6 +173,7 @@ export async function PUT(req: Request) {
     slot,
     kind: "empty",
     product_id: null,
+    ebook_id: null,
     image_url: null,
     caption: null,
     alt_text: null,

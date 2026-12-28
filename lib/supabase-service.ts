@@ -2,6 +2,11 @@
  * Llamadas directas a PostgREST con service_role (evita problemas de RLS con el SDK).
  */
 
+import {
+  parseEbookCheckoutReference,
+  type EbookCheckoutReference,
+} from "@/lib/ebook-external-ref";
+
 function getServiceConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -299,12 +304,62 @@ export async function serviceGetEbookById(ebookId: number) {
   return rows[0] ?? null;
 }
 
+export { parseEbookCheckoutReference, type EbookCheckoutReference };
+
+/** @deprecated Usar parseEbookCheckoutReference */
 export function parseEbookExternalReference(
   ref: string | undefined
 ): number | null {
-  if (!ref) return null;
-  const m = /^ebook_(\d+)$/.exec(ref.trim());
-  if (!m) return null;
-  const id = Number(m[1]);
-  return Number.isNaN(id) ? null : id;
+  const parsed = parseEbookCheckoutReference(ref);
+  if (!parsed) return null;
+  if (parsed.kind === "single") return parsed.orderId;
+  return parsed.orderIds[0] ?? null;
+}
+
+export async function serviceListEbookOrdersByShopOrder(shopOrderId: number) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(
+    `${url}/rest/v1/ebook_orders?shop_order_id=eq.${shopOrderId}&select=id,status`,
+    {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+      next: { revalidate: 0 },
+    }
+  );
+  if (!res.ok) return [];
+  return (await res.json()) as { id: number; status: string }[];
+}
+
+export async function fulfillEbookOrdersAfterShopPayment(
+  shopOrderId: number,
+  paymentId: string
+) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(
+    `${url}/rest/v1/ebook_orders?shop_order_id=eq.${shopOrderId}&status=eq.pending`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        status: "paid",
+        mp_payment_id: paymentId,
+        updated_at: new Date().toISOString(),
+      }),
+    }
+  );
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = data as { message?: string };
+    throw new Error(
+      err?.message ||
+        `No se pudieron marcar pedidos e-book del pedido ${shopOrderId}`
+    );
+  }
 }

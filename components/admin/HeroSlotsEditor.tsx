@@ -22,6 +22,9 @@ export default function HeroSlotsEditor({
   const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
   const [savingSlot, setSavingSlot] = useState<number | null>(null);
   const [panelKind, setPanelKind] = useState<Record<number, HeroSlotKind>>({});
+  const [ebooks, setEbooks] = useState<
+    { id: number; title: string; active: boolean }[]
+  >([]);
 
   const bySlot = Object.fromEntries(slots.map((s) => [s.slot, s])) as Record<
     number,
@@ -31,6 +34,23 @@ export default function HeroSlotsEditor({
   useEffect(() => {
     setPanelKind({});
   }, [slots]);
+
+  useEffect(() => {
+    fetch("/api/admin/ebooks")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) {
+          setEbooks(
+            rows.map((e: { id: number; title: string; active: boolean }) => ({
+              id: e.id,
+              title: e.title,
+              active: e.active,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function saveSlot(body: Record<string, unknown>) {
     const slot = Number(body.slot);
@@ -109,13 +129,19 @@ export default function HeroSlotsEditor({
               : uiKind === "product" && row.product_id
                 ? products.find((p) => p.id === row.product_id)?.image_url ||
                   row.image_url
-                : null;
+                : uiKind === "ebook"
+                  ? row.image_url
+                  : null;
           const label =
             uiKind === "product"
               ? products.find((p) => p.id === row.product_id)?.name
-              : uiKind === "custom"
-                ? row.caption || "Foto libre"
-                : null;
+              : uiKind === "ebook"
+                ? ebooks.find((e) => e.id === row.ebook_id)?.title ||
+                  row.caption ||
+                  "E-book"
+                : uiKind === "custom"
+                  ? row.caption || "Foto libre"
+                  : null;
 
           return (
             <div
@@ -152,6 +178,7 @@ export default function HeroSlotsEditor({
                 {(
                   [
                     ["product", "Producto"],
+                    ["ebook", "E-book"],
                     ["custom", "Foto libre"],
                     ["empty", "Vacío"],
                   ] as const
@@ -196,6 +223,26 @@ export default function HeroSlotsEditor({
                         {p.name}
                       </option>
                     ))}
+                </select>
+              )}
+
+              {uiKind === "ebook" && (
+                <select
+                  className={`mb-2 w-full ${inputCls} text-xs`}
+                  value={row.ebook_id ?? ""}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const id = Number(e.target.value);
+                    if (id) saveSlot({ slot, kind: "ebook", ebook_id: id });
+                  }}
+                >
+                  <option value="">Elegir e-book…</option>
+                  {ebooks.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.title}
+                      {!e.active ? " (borrador)" : ""}
+                    </option>
+                  ))}
                 </select>
               )}
 

@@ -5,7 +5,24 @@ import Image from "next/image";
 import { formatCLP } from "@/lib/format";
 import { slugifyTitle } from "@/lib/ebook-pricing";
 import { isSupabaseStorageUrl } from "@/lib/image-optimization";
+import {
+  uploadEbookPdfWithPreview,
+  validateEbookPdfFile,
+  type EbookPdfUploadError,
+  type EbookPdfUploadProgress,
+} from "@/lib/client-ebook-pdf-upload";
+import { EBOOK_PDF_MAX_BYTES, formatBytesMb } from "@/lib/ebook-pdf-storage";
 import type { Ebook, EbookOrder } from "@/types/ebook";
+
+const PDF_PROGRESS_LABEL: Record<EbookPdfUploadProgress, string> = {
+  validating: "Validando…",
+  "main-url": "Preparando subida…",
+  "main-upload": "Subiendo PDF a Supabase…",
+  "preview-build": "Generando vista previa (2 páginas)…",
+  "preview-url": "Preparando vista previa…",
+  "preview-upload": "Subiendo vista previa…",
+  done: "Listo",
+};
 
 type EbookOrderRow = EbookOrder & {
   ebooks?: { title?: string; slug?: string } | { title?: string; slug?: string }[];
@@ -37,6 +54,8 @@ export default function EbooksAdminPanel({ inputCls }: { inputCls: string }) {
     {}
   );
   const [resendingId, setResendingId] = useState<number | null>(null);
+  const [pdfUploadStep, setPdfUploadStep] = useState<string | null>(null);
+  const [pdfAlert, setPdfAlert] = useState<EbookPdfUploadError | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -99,25 +118,54 @@ export default function EbooksAdminPanel({ inputCls }: { inputCls: string }) {
 
   async function uploadPdf(file: File) {
     if (!editing?.id) {
-      alert("Guarda el e-book primero para obtener un ID y luego sube el PDF.");
+      setPdfAlert({
+        title: "Guarda el e-book primero",
+        message:
+          "Crea o guarda el e-book para obtener un ID y luego podrás subir el PDF.",
+      });
       return;
     }
+
+    const localCheck = validateEbookPdfFile(file);
+    if (localCheck) {
+      setPdfAlert(localCheck);
+      return;
+    }
+
     setUploadingPdf(true);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("ebookId", String(editing.id));
-    const res = await fetch("/api/admin/ebooks/upload-pdf", {
-      method: "POST",
-      body: fd,
-    });
-    setUploadingPdf(false);
-    if (res.ok) {
-      const data = await res.json();
-      setEditing((prev) => ({ ...prev, pdf_path: data.path }));
-      setPdfMeta({ filename: data.filename, size: data.size });
-    } else {
-      const data = await res.json();
-      alert(data.error || "Error al subir PDF");
+    setPdfUploadStep(PDF_PROGRESS_LABEL.validating);
+    setPdfAlert(null);
+
+    try {
+      const result = await uploadEbookPdfWithPreview(file, editing.id, (step) => {
+        setPdfUploadStep(PDF_PROGRESS_LABEL[step]);
+      });
+      setEditing((prev) => ({ ...prev, pdf_path: result.path }));
+      setPdfMeta({
+        filename: result.filename,
+        size: result.size,
+      });
+      if (!result.previewUploaded) {
+        setPdfAlert({
+          title: "PDF subido",
+          message: `El archivo principal (${formatBytesMb(result.size)}) se subió bien, pero no se pudo generar la vista previa en el navegador. Los visitantes verán la portada hasta que vuelvas a subir el PDF.`,
+        });
+      }
+    } catch (err) {
+      if (err && typeof err === "object" && "title" in err && "message" in err) {
+        setPdfAlert(err as EbookPdfUploadError);
+      } else {
+        setPdfAlert({
+          title: "No se pudo subir el PDF",
+          message:
+            err instanceof Error
+              ? err.message
+              : `Revisa tu conexión. Máximo ${formatBytesMb(EBOOK_PDF_MAX_BYTES)} por archivo.`,
+        });
+      }
+    } finally {
+      setUploadingPdf(false);
+      setPdfUploadStep(null);
     }
   }
 
@@ -353,7 +401,8 @@ export default function EbooksAdminPanel({ inputCls }: { inputCls: string }) {
             </div>
             <div className="sm:col-span-2 rounded border border-dashed border-theme p-3">
               <p className="mb-2 text-xs font-medium uppercase text-theme-muted">
-                PDF privado
+                PDF privado (máx. {formatBytesMb(EBOOK_PDF_MAX_BYTES)} · subida
+                directa a Supabase)
               </p>
               {editing.pdf_path && (
                 <p className="mb-2 text-xs text-theme-muted">
@@ -370,8 +419,17 @@ export default function EbooksAdminPanel({ inputCls }: { inputCls: string }) {
                   )}
                 </p>
               )}
-              <label className="cursor-pointer rounded border border-theme px-3 py-2 text-sm">
-                {uploadingPdf ? "Subiendo PDF…" : "Subir / reemplazar PDF"}
+              {uploadingPdf && pdfUploadStep && (
+                <p className="mb-2 text-xs font-medium text-gold">
+                  {pdfUploadStep}
+                </p>
+              )}
+              <label
+                className={`cursor-pointer rounded border border-theme px-3 py-2 text-sm ${
+                  uploadingPdf ? "pointer-events-none opacity-60" : ""
+                }`}
+              >
+                {uploadingPdf ? "Subiendo…" : "Subir / reemplazar PDF"}
                 <input
                   type="file"
                   accept="application/pdf"
@@ -484,6 +542,34 @@ export default function EbooksAdminPanel({ inputCls }: { inputCls: string }) {
           </div>
         ))}
       </div>
+
+      {pdfAlert && (
+        <div
+          className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pdf-alert-title"
+        >
+          <div className="max-w-md rounded-lg border border-gold/30 bg-theme-elevated p-6 shadow-2xl">
+            <h4
+              id="pdf-alert-title"
+              className="font-bebas text-xl tracking-wide text-theme"
+            >
+              {pdfAlert.title}
+            </h4>
+            <p className="mt-3 text-sm leading-relaxed text-theme-muted">
+              {pdfAlert.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPdfAlert(null)}
+              className="mt-5 w-full rounded bg-gold py-2.5 text-sm font-bold text-black"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

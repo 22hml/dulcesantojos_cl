@@ -14,6 +14,29 @@ export default function CartItemThumb({
   size = 48,
   className = "",
 }: Props) {
+  if (item.mode === "ebook") {
+    return (
+      <div
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-theme bg-theme-elevated text-2xl ${className}`}
+        style={{ width: size, height: size }}
+        aria-hidden
+      >
+        {item.image_url ? (
+          <Image
+            src={item.image_url}
+            alt=""
+            fill
+            className="object-cover"
+            sizes={`${size}px`}
+            unoptimized={isSupabaseStorageUrl(item.image_url)}
+          />
+        ) : (
+          "📖"
+        )}
+      </div>
+    );
+  }
+
   const emoji = getProductEmoji(item as Product);
 
   if (item.image_url) {

@@ -1,9 +1,8 @@
 import { readFile } from "fs/promises";
 import path from "path";
+import { EBOOK_EMAIL_ATTACH_MAX_BYTES } from "@/lib/ebook-pdf-storage";
 import { formatCLP } from "@/lib/format";
 import { isValidEmail } from "@/types/delivery";
-
-const MAX_ATTACH_BYTES = 25 * 1024 * 1024;
 const SIGNED_URL_SECONDS = 7 * 24 * 60 * 60;
 
 function getResendConfig() {
@@ -121,6 +120,10 @@ export async function sendEbookDeliveryEmail(payload: EbookDeliveryPayload) {
   }
 
   const downloadUrl = payload.signedDownloadUrl?.trim() || "";
+  const pdfAttached =
+    Boolean(payload.pdfBuffer && payload.pdfBuffer.length > 0) &&
+    payload.pdfBuffer!.length <= EBOOK_EMAIL_ATTACH_MAX_BYTES;
+
   const template = await loadTemplate("email-ebook.html");
   const html = renderTemplate(template, {
     customer_name: payload.customerName.trim() || "Cliente",
@@ -129,6 +132,7 @@ export async function sendEbookDeliveryEmail(payload: EbookDeliveryPayload) {
     amount_fmt: formatCLP(payload.amountClp),
     order_id: String(payload.orderId),
     download_url: downloadUrl,
+    pdf_attached: pdfAttached,
   });
 
   const text = [
@@ -137,10 +141,10 @@ export async function sendEbookDeliveryEmail(payload: EbookDeliveryPayload) {
     `Gracias por comprar "${payload.ebookTitle}" en Dulces Antojos.`,
     `Total: ${formatCLP(payload.amountClp)} · Pedido #${payload.orderId}`,
     "",
-    payload.pdfBuffer
-      ? "Tu PDF va adjunto en este correo."
-      : "Descarga tu PDF con el enlace seguro en el correo HTML.",
-    downloadUrl ? `Enlace de respaldo (7 días): ${downloadUrl}` : null,
+    pdfAttached
+      ? "Tu PDF va adjunto en este correo (también tienes el botón de descarga por 7 días)."
+      : "Tu PDF es muy pesado para adjuntarlo: usa el botón «Descargar PDF» del correo (enlace seguro válido 7 días).",
+    downloadUrl ? `Descarga directa (7 días): ${downloadUrl}` : null,
     "",
     "Si no ves el correo, revisa Spam o Promociones.",
     "",
@@ -150,11 +154,7 @@ export async function sendEbookDeliveryEmail(payload: EbookDeliveryPayload) {
     .join("\n");
 
   const attachments: { filename: string; content: string }[] = [];
-  if (
-    payload.pdfBuffer &&
-    payload.pdfBuffer.length > 0 &&
-    payload.pdfBuffer.length <= MAX_ATTACH_BYTES
-  ) {
+  if (pdfAttached && payload.pdfBuffer) {
     attachments.push({
       filename: payload.pdfFilename,
       content: payload.pdfBuffer.toString("base64"),
@@ -184,6 +184,25 @@ export async function buildSignedEbookPdfUrl(
     return null;
   }
   return data.signedUrl;
+}
+
+export async function getEbookPdfByteSize(
+  pdfPath: string
+): Promise<number | null> {
+  const { createAdminClient } = await import("@/lib/supabase-admin");
+  const supabase = createAdminClient();
+  const parts = pdfPath.split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+  const name = parts.pop()!;
+  const dir = parts.join("/");
+  const { data, error } = await supabase.storage
+    .from("ebooks-private")
+    .list(dir, { search: name, limit: 5 });
+
+  if (error || !data?.length) return null;
+  const row = data.find((f) => f.name === name);
+  const size = row?.metadata?.size;
+  return typeof size === "number" && size > 0 ? size : null;
 }
 
 export async function downloadEbookPdf(pdfPath: string): Promise<Buffer | null> {

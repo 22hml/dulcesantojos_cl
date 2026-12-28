@@ -7,7 +7,14 @@ import {
   useMemo,
   useState,
 } from "react";
+import {
+  getEbookCartLinePrice,
+  publicEbookToCartItem,
+  type EbookCart,
+  type EbookCartItem,
+} from "@/types/cart";
 import { getDiscountedPrice, type Cart, type CartItem, type Product } from "@/types";
+import type { PublicEbook } from "@/types/ebook";
 
 type AddedModal = {
   product: Product;
@@ -16,10 +23,17 @@ type AddedModal = {
 
 type CartContextValue = {
   cart: Cart;
+  ebookCart: EbookCart;
   itemCount: number;
   subtotal: number;
+  ebookSubtotal: number;
+  hasPhysicalItems: boolean;
+  hasEbookItems: boolean;
+  digitalOnly: boolean;
   addItem: (product: Product, options?: { openDrawer?: boolean }) => void;
+  addEbook: (ebook: PublicEbook, options?: { openDrawer?: boolean }) => void;
   removeItem: (productId: number) => void;
+  removeEbook: (ebookId: number) => void;
   setQty: (productId: number, qty: number) => void;
   applyStockSnapshot: (
     products: Record<
@@ -45,6 +59,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<Cart>({});
+  const [ebookCart, setEbookCart] = useState<EbookCart>({});
   const [isOpen, setIsOpen] = useState(false);
   const [addedModal, setAddedModal] = useState<AddedModal | null>(null);
 
@@ -70,10 +85,41 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const addEbook = useCallback(
+    (ebook: PublicEbook, options?: { openDrawer?: boolean }) => {
+      const item = publicEbookToCartItem(ebook);
+      setEbookCart((prev) => {
+        if (prev[ebook.id]) {
+          if (options?.openDrawer) {
+            setAddedModal(null);
+            setIsOpen(true);
+          }
+          return prev;
+        }
+
+        if (options?.openDrawer === true) {
+          setAddedModal(null);
+          setIsOpen(true);
+        }
+
+        return { ...prev, [ebook.id]: item };
+      });
+    },
+    []
+  );
+
   const removeItem = useCallback((productId: number) => {
     setCart((prev) => {
       const next = { ...prev };
       delete next[productId];
+      return next;
+    });
+  }, []);
+
+  const removeEbook = useCallback((ebookId: number) => {
+    setEbookCart((prev) => {
+      const next = { ...prev };
+      delete next[ebookId];
       return next;
     });
   }, []);
@@ -134,13 +180,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const clearCart = useCallback(() => setCart({}), []);
+  const clearCart = useCallback(() => {
+    setCart({});
+    setEbookCart({});
+  }, []);
   const closeAddedModal = useCallback(() => setAddedModal(null), []);
 
-  const itemCount = useMemo(
+  const productCount = useMemo(
     () => Object.values(cart).reduce((s, i) => s + i.qty, 0),
     [cart]
   );
+
+  const ebookCount = useMemo(
+    () => Object.keys(ebookCart).length,
+    [ebookCart]
+  );
+
+  const itemCount = productCount + ebookCount;
 
   const subtotal = useMemo(
     () =>
@@ -151,13 +207,33 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const ebookSubtotal = useMemo(
+    () =>
+      Object.values(ebookCart).reduce(
+        (s, i: EbookCartItem) => s + getEbookCartLinePrice(i),
+        0
+      ),
+    [ebookCart]
+  );
+
+  const hasPhysicalItems = productCount > 0;
+  const hasEbookItems = ebookCount > 0;
+  const digitalOnly = hasEbookItems && !hasPhysicalItems;
+
   const value = useMemo(
     () => ({
       cart,
+      ebookCart,
       itemCount,
       subtotal,
+      ebookSubtotal,
+      hasPhysicalItems,
+      hasEbookItems,
+      digitalOnly,
       addItem,
+      addEbook,
       removeItem,
+      removeEbook,
       setQty,
       applyStockSnapshot,
       clearCart,
@@ -172,10 +248,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       cart,
+      ebookCart,
       itemCount,
       subtotal,
+      ebookSubtotal,
+      hasPhysicalItems,
+      hasEbookItems,
+      digitalOnly,
       addItem,
+      addEbook,
       removeItem,
+      removeEbook,
       setQty,
       applyStockSnapshot,
       clearCart,

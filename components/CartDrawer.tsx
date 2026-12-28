@@ -7,6 +7,7 @@ import { buildOrderWhatsAppUrl } from "@/lib/order-whatsapp";
 import CartItemThumb from "@/components/CartItemThumb";
 import ComunaSelect from "@/components/ComunaSelect";
 import { FALLBACK_DELIVERY_ZONES } from "@/lib/fallback-zones";
+import { getEbookCartLinePrice } from "@/types/cart";
 import { getDiscountedPrice, type Cart, type DeliveryZone } from "@/types";
 import { isValidEmail, type DeliveryType } from "@/types/delivery";
 
@@ -79,8 +80,20 @@ function CardIcon() {
 }
 
 export default function CartDrawer() {
-  const { cart, isOpen, closeCart, subtotal, setQty, applyStockSnapshot } =
-    useCart();
+  const {
+    cart,
+    ebookCart,
+    isOpen,
+    closeCart,
+    subtotal,
+    ebookSubtotal,
+    digitalOnly,
+    hasPhysicalItems,
+    hasEbookItems,
+    setQty,
+    removeEbook,
+    applyStockSnapshot,
+  } = useCart();
 
   const [deliveryType, setDeliveryType] = useState<DeliveryType>("retiro");
   const [comuna, setComuna] = useState("");
@@ -144,15 +157,20 @@ export default function CartDrawer() {
   );
 
   const deliveryCost =
-    deliveryType === "despacho" ? (selectedZone?.delivery_cost ?? 0) : 0;
+    digitalOnly || deliveryType !== "despacho"
+      ? 0
+      : (selectedZone?.delivery_cost ?? 0);
+  const cartSubtotal = subtotal + ebookSubtotal;
   const couponDiscount = appliedCoupon
     ? Math.min(
-        subtotal,
-        Math.round(subtotal * (appliedCoupon.discount_pct / 100))
+        cartSubtotal,
+        Math.round(cartSubtotal * (appliedCoupon.discount_pct / 100))
       )
     : 0;
-  const total = subtotal - couponDiscount + deliveryCost;
+  const total = cartSubtotal - couponDiscount + deliveryCost;
   const items = Object.values(cart);
+  const ebookItems = Object.values(ebookCart);
+  const hasLines = items.length > 0 || ebookItems.length > 0;
 
   const fullAddress =
     deliveryType === "despacho" && streetAddress.trim() && comuna
@@ -160,12 +178,13 @@ export default function CartDrawer() {
       : deliveryType === "region" && regionAddress.trim()
         ? regionAddress.trim()
         : "";
-  const needsPickupPolicy = deliveryType === "retiro" && !pickupPolicyAccepted;
+  const needsPickupPolicy =
+    hasPhysicalItems && deliveryType === "retiro" && !pickupPolicyAccepted;
 
   useEffect(() => {
     setAppliedCoupon(null);
     setCouponError(null);
-  }, [customerEmail, subtotal]);
+  }, [customerEmail, cartSubtotal]);
 
   function fieldInputClass(field: CustomerField) {
     return fieldError === field
@@ -191,35 +210,37 @@ export default function CartDrawer() {
       showFieldError("phone", "Ingresa tu teléfono para coordinar el pedido");
       return false;
     }
-    if (deliveryType === "despacho") {
-      if (!comuna) {
-        showFieldError("comuna", "Selecciona una comuna");
-        return false;
+    if (!digitalOnly) {
+      if (deliveryType === "despacho") {
+        if (!comuna) {
+          showFieldError("comuna", "Selecciona una comuna");
+          return false;
+        }
+        if (!streetAddress.trim()) {
+          showFieldError("address", "Ingresa calle, número y depto/casa");
+          return false;
+        }
       }
-      if (!streetAddress.trim()) {
-        showFieldError("address", "Ingresa calle, número y depto/casa");
-        return false;
+      if (deliveryType === "region") {
+        if (!regionAddress.trim()) {
+          showFieldError(
+            "address",
+            "Ingresa la dirección completa (calle, número, ciudad y región)"
+          );
+          return false;
+        }
       }
-    }
-    if (deliveryType === "region") {
-      if (!regionAddress.trim()) {
+      if (deliveryType === "retiro" && !pickupPolicyAccepted) {
         showFieldError(
-          "address",
-          "Ingresa la dirección completa (calle, número, ciudad y región)"
+          "pickupPolicy",
+          "Debes aceptar la política de retiro antes de continuar"
         );
         return false;
       }
     }
-    if (deliveryType === "retiro" && !pickupPolicyAccepted) {
-      showFieldError(
-        "pickupPolicy",
-        "Debes aceptar la política de retiro antes de continuar"
-      );
-      return false;
-    }
 
     const email = customerEmail.trim();
-    if (requireEmail || deliveryType === "region") {
+    if (requireEmail || deliveryType === "region" || hasEbookItems) {
       if (!email) {
         showFieldError("email", "Ingresa tu correo electrónico");
         return false;
@@ -246,7 +267,7 @@ export default function CartDrawer() {
       focusCartField("email");
       return;
     }
-    if (subtotal <= 0) {
+    if (cartSubtotal <= 0) {
       setCouponError("El carrito no tiene productos para aplicar descuento");
       return;
     }
@@ -260,7 +281,7 @@ export default function CartDrawer() {
         body: JSON.stringify({
           code,
           email: customerEmail.trim(),
-          subtotal,
+          subtotal: cartSubtotal,
         }),
       });
       const data = await res.json();
@@ -316,9 +337,12 @@ export default function CartDrawer() {
 
   async function validateAndSyncStock(): Promise<Cart | null> {
     const currentItems = Object.values(cart);
-    if (currentItems.length === 0) {
+    if (currentItems.length === 0 && ebookItems.length === 0) {
       setError("Tu pedido está vacío");
       return null;
+    }
+    if (currentItems.length === 0) {
+      return cart;
     }
 
     const res = await fetch("/api/cart/validate", {
@@ -390,10 +414,15 @@ export default function CartDrawer() {
       if (!syncedCart) return;
 
       const syncedItems = Object.values(syncedCart);
-      const syncedSubtotal = syncedItems.reduce(
+      const syncedPhysicalSubtotal = syncedItems.reduce(
         (s, i) => s + getDiscountedPrice(i) * i.qty,
         0
       );
+      const syncedEbookSubtotal = ebookItems.reduce(
+        (s, i) => s + getEbookCartLinePrice(i),
+        0
+      );
+      const syncedSubtotal = syncedPhysicalSubtotal + syncedEbookSubtotal;
       const syncedCouponDiscount = appliedCoupon
         ? Math.min(
             syncedSubtotal,
@@ -407,7 +436,9 @@ export default function CartDrawer() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cart: syncedCart,
-          deliveryType,
+          ebooks: ebookCart,
+          digitalOnly,
+          deliveryType: digitalOnly ? "retiro" : deliveryType,
           address:
             deliveryType === "region"
               ? regionAddress.trim()
@@ -457,11 +488,18 @@ export default function CartDrawer() {
               total: syncedTotal,
               coupon_code: appliedCoupon?.code ?? null,
               coupon_discount: syncedCouponDiscount || null,
-              items: syncedItems.map((i) => ({
-                name: i.name,
-                qty: i.qty,
-                price: getDiscountedPrice(i),
-              })),
+              items: [
+                ...syncedItems.map((i) => ({
+                  name: i.name,
+                  qty: i.qty,
+                  price: getDiscountedPrice(i),
+                })),
+                ...ebookItems.map((i) => ({
+                  name: `📖 E-book: ${i.title}`,
+                  qty: 1,
+                  price: getEbookCartLinePrice(i),
+                })),
+              ],
             },
             { mercadoPago: true }
           );
@@ -499,28 +537,43 @@ export default function CartDrawer() {
       if (!syncedCart) return;
 
       const freshItems = Object.values(syncedCart);
-      const freshSubtotal = freshItems.reduce(
-        (s, i) => s + getDiscountedPrice(i) * i.qty,
-        0
-      );
+      const freshSubtotal =
+        freshItems.reduce((s, i) => s + getDiscountedPrice(i) * i.qty, 0) +
+        ebookItems.reduce((s, i) => s + getEbookCartLinePrice(i), 0);
       const freshTotal = freshSubtotal + deliveryCost;
 
       const url = buildOrderWhatsAppUrl({
-        delivery_type: deliveryType,
+        delivery_type: digitalOnly ? "retiro" : deliveryType,
         address: fullAddress || null,
         comuna: deliveryType === "despacho" ? comuna : null,
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         customer_email: customerEmail.trim() || null,
-        observaciones: observaciones.trim() || null,
+        observaciones: [
+          observaciones.trim(),
+          hasEbookItems && hasPhysicalItems
+            ? "Incluye e-book(s): entrega automática por correo al confirmar pago."
+            : hasEbookItems
+              ? "Pedido digital: PDF por correo."
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
         subtotal: freshSubtotal,
         delivery_cost: deliveryCost,
         total: freshTotal,
-        items: freshItems.map((i) => ({
-          name: i.name,
-          qty: i.qty,
-          price: getDiscountedPrice(i),
-        })),
+        items: [
+          ...freshItems.map((i) => ({
+            name: i.name,
+            qty: i.qty,
+            price: getDiscountedPrice(i),
+          })),
+          ...ebookItems.map((i) => ({
+            name: `📖 E-book (entrega digital): ${i.title}`,
+            qty: 1,
+            price: getEbookCartLinePrice(i),
+          })),
+        ],
       });
 
       if (url) window.open(url, "_blank", "noopener,noreferrer");
@@ -564,7 +617,7 @@ export default function CartDrawer() {
         </div>
 
         <div className="flex-1 overscroll-contain overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
-          {items.length === 0 ? (
+          {!hasLines ? (
             <div className="py-16 text-center">
               <span className="mb-4 block text-5xl opacity-30">🛒</span>
               {error && (
@@ -621,8 +674,57 @@ export default function CartDrawer() {
                     </div>
                   </li>
                 ))}
+                {ebookItems.map((item) => (
+                  <li
+                    key={`ebook-${item.ebookId}`}
+                    className="flex items-center gap-3 border-b border-theme py-4 sm:gap-4"
+                  >
+                    <CartItemThumb
+                      item={{
+                        name: item.title,
+                        image_url: item.cover_url,
+                        category: "E-book",
+                        mode: "ebook",
+                      }}
+                      size={52}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="mb-1 inline-block rounded-sm bg-gold/15 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-wider text-gold">
+                        📖 E-book digital
+                      </span>
+                      <p className="truncate text-[0.88rem] font-semibold text-theme">
+                        {item.title}
+                      </p>
+                      <p className="font-bebas text-lg text-gold">
+                        {formatCLP(getEbookCartLinePrice(item))}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeEbook(item.ebookId)}
+                      className="shrink-0 rounded border border-theme px-2 py-1 text-[0.65rem] text-theme-muted hover:border-red-500/40 hover:text-red-400"
+                    >
+                      Quitar
+                    </button>
+                  </li>
+                ))}
               </ul>
 
+              {hasEbookItems && !digitalOnly && (
+                <p className="mt-4 rounded border border-gold/20 bg-gold/5 px-3 py-2 text-[0.75rem] leading-relaxed text-theme-muted">
+                  Los e-books se envían automáticamente a tu correo cuando se
+                  confirme el pago. No requieren despacho.
+                </p>
+              )}
+
+              {digitalOnly ? (
+                <div className="mt-6 rounded border border-gold/25 bg-gold/5 p-4 text-[0.78rem] leading-relaxed text-theme-muted">
+                  📩{" "}
+                  <strong className="text-theme">Entrega digital:</strong> te
+                  enviaremos el PDF a tu correo apenas Mercado Pago confirme el
+                  pago.
+                </div>
+              ) : (
               <div className="mt-6 rounded border border-theme bg-theme-card p-4 sm:p-5">
                 <h3 className="mb-4 font-bebas text-base tracking-wider text-theme-soft">
                   ¿CÓMO LO RECIBE?
@@ -791,6 +893,7 @@ export default function CartDrawer() {
                   </div>
                 )}
               </div>
+              )}
 
               <div className="mt-6 border-t border-theme pt-5">
                 <h3 className="mb-4 font-bebas text-base tracking-wider text-theme-soft">
@@ -864,7 +967,7 @@ export default function CartDrawer() {
           )}
         </div>
 
-        {items.length > 0 && (
+        {hasLines && (
           <div className="shrink-0 border-t border-theme px-5 py-3 sm:px-8 sm:py-4">
             <div className="relative mb-2">
               <button
@@ -933,7 +1036,7 @@ export default function CartDrawer() {
             <div className="space-y-0.5 text-[0.82rem] text-theme-muted">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span>{formatCLP(subtotal)}</span>
+                <span>{formatCLP(cartSubtotal)}</span>
               </div>
               {appliedCoupon && couponDiscount > 0 && (
                 <div className="flex justify-between text-gold">
@@ -943,19 +1046,27 @@ export default function CartDrawer() {
               )}
               <div className="flex justify-between">
                 <span>
-                  {deliveryType === "region"
-                    ? "Envío región"
-                    : "Despacho"}
-                  {deliveryType === "despacho" && comuna ? ` (${comuna})` : ""}
+                  {digitalOnly
+                    ? "Entrega"
+                    : deliveryType === "region"
+                      ? "Envío región"
+                      : "Despacho"}
+                  {!digitalOnly &&
+                    deliveryType === "despacho" &&
+                    comuna
+                      ? ` (${comuna})`
+                      : ""}
                 </span>
                 <span>
-                  {deliveryType === "despacho"
-                    ? comuna
-                      ? formatCLP(deliveryCost)
-                      : "Elige comuna"
-                    : deliveryType === "region"
-                      ? "Cobro a destino"
-                      : "Gratis"}
+                  {digitalOnly
+                    ? "Digital · Gratis"
+                    : deliveryType === "despacho"
+                      ? comuna
+                        ? formatCLP(deliveryCost)
+                        : "Elige comuna"
+                      : deliveryType === "region"
+                        ? "Cobro a destino"
+                        : "Gratis"}
                 </span>
               </div>
               <div className="mt-1 flex justify-between border-t border-theme pt-2 font-bebas text-lg text-theme">
@@ -975,7 +1086,9 @@ export default function CartDrawer() {
                 type="button"
                 disabled={
                   loading ||
-                  (deliveryType === "despacho" && (!comuna || !selectedZone)) ||
+                  (!digitalOnly &&
+                    deliveryType === "despacho" &&
+                    (!comuna || !selectedZone)) ||
                   needsPickupPolicy
                 }
                 onClick={handleCheckout}

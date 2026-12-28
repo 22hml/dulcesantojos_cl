@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { DEMO_PRODUCTS } from "@/lib/demo-products";
 import { resolveHeroGrid } from "@/lib/hero-slots";
 import type { Product } from "@/types";
+import type { PublicEbook } from "@/types/ebook";
 import type { HeroGridItem, HeroSlot } from "@/types/hero";
 
 type HomeData = {
@@ -24,7 +25,7 @@ async function loadHomeData(): Promise<HomeData> {
   }
 
   const supabase = createClient(url, key);
-  const [productsRes, slotsRes] = await Promise.all([
+  const [productsRes, slotsRes, ebooksRes] = await Promise.all([
     supabase
       .from("products")
       .select("*")
@@ -32,6 +33,10 @@ async function loadHomeData(): Promise<HomeData> {
       .order("category")
       .order("name"),
     supabase.from("hero_slots").select("*").order("slot"),
+    supabase
+      .from("public_ebooks")
+      .select("id, title, cover_url")
+      .order("sort_order", { ascending: true }),
   ]);
 
   const products =
@@ -39,10 +44,13 @@ async function loadHomeData(): Promise<HomeData> {
       ? DEMO_PRODUCTS
       : (productsRes.data as Product[]);
   const slots = slotsRes.error ? null : ((slotsRes.data as HeroSlot[]) ?? null);
+  const ebooks = ebooksRes.error
+    ? []
+    : ((ebooksRes.data as PublicEbook[]) ?? []);
 
   return {
     products,
-    heroItems: resolveHeroGrid(slots, products),
+    heroItems: resolveHeroGrid(slots, products, ebooks),
     demoMode: Boolean(productsRes.error || !productsRes.data?.length),
   };
 }

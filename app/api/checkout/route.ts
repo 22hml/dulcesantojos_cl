@@ -12,15 +12,52 @@ import {
   buildStockValidation,
   formatStockIssuesMessage,
 } from "@/lib/cart-stock";
+import { buildEbookExternalReference } from "@/lib/ebook-external-ref";
+import { getEffectivePriceClp } from "@/lib/ebook-pricing";
 import {
+  serviceGetEbookById,
   serviceGetProductsByIds,
+  serviceInsertEbookOrder,
   serviceInsertOrder,
   serviceRpc,
+  serviceUpdateEbookOrder,
   serviceUpdateOrder,
 } from "@/lib/supabase-service";
+import type { EbookCartItem } from "@/types/cart";
 import { isValidEmail } from "@/types/delivery";
 import { getDiscountedPrice, type CartItem } from "@/types";
 import type { DeliveryType } from "@/types/delivery";
+
+type ResolvedEbookLine = {
+  ebookId: number;
+  title: string;
+  amountClp: number;
+};
+
+async function resolveEbookLines(
+  raw: Record<string, EbookCartItem> | undefined
+): Promise<ResolvedEbookLine[]> {
+  const lines = Object.values(raw ?? {}) as EbookCartItem[];
+  const resolved: ResolvedEbookLine[] = [];
+  for (const line of lines) {
+    if (line.kind !== "ebook") continue;
+    const ebook = await serviceGetEbookById(line.ebookId);
+    if (!ebook || ebook.active !== true) {
+      throw new Error(`El e-book "${line.title}" ya no está disponible`);
+    }
+    resolved.push({
+      ebookId: line.ebookId,
+      title: String(ebook.title),
+      amountClp: getEffectivePriceClp({
+        price_clp: Number(ebook.price_clp),
+        promo_price_clp:
+          ebook.promo_price_clp != null ? Number(ebook.promo_price_clp) : null,
+        promo_ends_at: (ebook.promo_ends_at as string | null) ?? null,
+      }),
+    });
+  }
+  return resolved;
+}
 
 type CouponReservation = {
   valid: boolean;
@@ -40,6 +77,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const {
       cart,
+      ebooks: ebookCart,
       deliveryType,
       address,
       comuna,
@@ -50,8 +88,10 @@ export async function POST(req: Request) {
       deliveryCost: clientDeliveryCost,
       clientOrigin,
       couponCode,
+      digitalOnly: digitalOnlyFlag,
     } = body as {
-      cart: Record<string, CartItem>;
+      cart?: Record<string, CartItem>;
+      ebooks?: Record<string, EbookCartItem>;
       deliveryType: DeliveryType;
       address?: string;
       comuna?: string;
@@ -62,10 +102,17 @@ export async function POST(req: Request) {
       deliveryCost?: number;
       clientOrigin?: string;
       couponCode?: string;
+      digitalOnly?: boolean;
     };
 
-    const items = Object.values(cart) as CartItem[];
-    if (items.length === 0) {
+    const items = Object.values(cart ?? {}) as CartItem[];
+    const ebookLines = await resolveEbookLines(ebookCart);
+    const hasPhysical = items.length > 0;
+    const hasEbooks = ebookLines.length > 0;
+    const digitalOnly =
+      Boolean(digitalOnlyFlag) || (hasEbooks && !hasPhysical);
+
+    if (!hasPhysical && !hasEbooks) {
       return NextResponse.json({ error: "Carrito vacío" }, { status: 400 });
     }
 
@@ -91,35 +138,40 @@ export async function POST(req: Request) {
       );
     }
 
-    const dbProducts = await serviceGetProductsByIds(items.map((i) => i.id));
-    const stockCheck = buildStockValidation(
-      items.map((i) => ({ id: i.id, qty: i.qty, name: i.name })),
-      dbProducts
-    );
-    if (!stockCheck.ok) {
-      return NextResponse.json(
-        {
-          error: formatStockIssuesMessage(stockCheck.issues),
-          stockIssues: stockCheck.issues,
-          products: stockCheck.productsById,
-        },
-        { status: 409 }
+    if (hasPhysical) {
+      const dbProducts = await serviceGetProductsByIds(items.map((i) => i.id));
+      const stockCheck = buildStockValidation(
+        items.map((i) => ({ id: i.id, qty: i.qty, name: i.name })),
+        dbProducts
       );
-    }
+      if (!stockCheck.ok) {
+        return NextResponse.json(
+          {
+            error: formatStockIssuesMessage(stockCheck.issues),
+            stockIssues: stockCheck.issues,
+            products: stockCheck.productsById,
+          },
+          { status: 409 }
+        );
+      }
 
-    const dbProductById = new Map(dbProducts.map((p) => [p.id, p]));
-    for (const item of items) {
-      const liveProduct = dbProductById.get(item.id);
-      if (!liveProduct) continue;
-      item.name = liveProduct.name;
-      item.price = liveProduct.price;
-      item.discount_pct = liveProduct.discount_pct;
+      const dbProductById = new Map(dbProducts.map((p) => [p.id, p]));
+      for (const item of items) {
+        const liveProduct = dbProductById.get(item.id);
+        if (!liveProduct) continue;
+        item.name = liveProduct.name;
+        item.price = liveProduct.price;
+        item.discount_pct = liveProduct.discount_pct;
+      }
     }
 
     let deliveryCost = 0;
     let fullAddress: string | null = address || null;
 
-    if (deliveryType === "despacho") {
+    if (digitalOnly) {
+      deliveryCost = 0;
+      fullAddress = null;
+    } else if (deliveryType === "despacho") {
       if (!comuna?.trim() || !address?.trim()) {
         return NextResponse.json(
           { error: "Selecciona comuna e ingresa la dirección" },
@@ -155,10 +207,12 @@ export async function POST(req: Request) {
       deliveryCost = 0;
     }
 
-    const subtotalBeforeCoupon = items.reduce(
+    const physicalSubtotal = items.reduce(
       (s, i) => s + getDiscountedPrice(i) * i.qty,
       0
     );
+    const ebookSubtotal = ebookLines.reduce((s, e) => s + e.amountClp, 0);
+    const subtotalBeforeCoupon = physicalSubtotal + ebookSubtotal;
     let couponId: number | null = null;
     let normalizedCouponCode: string | null = null;
     let couponDiscount = 0;
@@ -197,12 +251,94 @@ export async function POST(req: Request) {
     const useSandbox = shouldUseMpSandbox();
     const backBase = resolveMpBackBase(req, clientOrigin, useSandbox);
 
-    const orderItems = items.map((i) => ({
-      id: i.id,
-      name: i.name,
-      qty: i.qty,
-      price: getDiscountedPrice(i),
-    }));
+    if (digitalOnly) {
+      step = "crear-pedidos-ebook";
+      const ebookOrderIds: number[] = [];
+      for (const line of ebookLines) {
+        const ebookOrderId = await serviceInsertEbookOrder({
+          ebook_id: line.ebookId,
+          customer_name: customerName.trim(),
+          customer_email: normalizedCustomerEmail,
+          customer_phone: customerPhone.trim(),
+          amount_clp: line.amountClp,
+          status: "pending",
+        });
+        if (!ebookOrderId) {
+          throw new Error("No se pudo crear el pedido del e-book");
+        }
+        ebookOrderIds.push(ebookOrderId);
+      }
+
+      step = "mercado-pago";
+      const mpItems =
+        couponDiscount > 0
+          ? [
+              {
+                id: "ebooks",
+                title: normalizedCouponCode
+                  ? `E-books Dulces Antojos (cupón ${normalizedCouponCode})`
+                  : "E-books Dulces Antojos",
+                quantity: 1,
+                unit_price: Number(subtotal),
+                currency_id: "CLP",
+              },
+            ]
+          : ebookLines.map((e) => ({
+              id: `ebook-${e.ebookId}`,
+              title: `E-book: ${e.title}`,
+              quantity: 1,
+              unit_price: e.amountClp,
+              currency_id: "CLP",
+            }));
+
+      const preference = await createMercadoPagoPreference({
+        orderId: ebookOrderIds[0],
+        externalReference: buildEbookExternalReference(ebookOrderIds),
+        returnPathPrefix: "",
+        items: mpItems,
+        backBase,
+        useSandbox,
+      });
+
+      for (const id of ebookOrderIds) {
+        try {
+          await serviceUpdateEbookOrder(id, {
+            mp_preference_id: preference.id,
+          });
+        } catch (e) {
+          console.warn("mp_preference_id e-book:", e);
+        }
+      }
+
+      const checkoutUrl = pickMpCheckoutUrl(preference, useSandbox);
+      if (!checkoutUrl) {
+        throw new Error("Mercado Pago no devolvió URL de pago");
+      }
+
+      return NextResponse.json({
+        order_id: ebookOrderIds[0],
+        ebook_order_ids: ebookOrderIds,
+        checkout_url: checkoutUrl,
+        use_sandbox: useSandbox,
+      });
+    }
+
+    const orderItems = [
+      ...items.map((i) => ({
+        id: i.id,
+        name: i.name,
+        qty: i.qty,
+        price: getDiscountedPrice(i),
+      })),
+      ...ebookLines.map((e) => ({
+        id: -e.ebookId,
+        name: `📖 E-book: ${e.title}`,
+        qty: 1,
+        price: e.amountClp,
+        is_ebook: true,
+        ebook_id: e.ebookId,
+      })),
+    ];
 
     step = "crear-pedido";
     let orderId: number | null = null;
@@ -262,6 +398,20 @@ export async function POST(req: Request) {
       }
     }
 
+    if (ebookLines.length > 0 && orderId) {
+      for (const line of ebookLines) {
+        await serviceInsertEbookOrder({
+          ebook_id: line.ebookId,
+          customer_name: customerName.trim(),
+          customer_email: normalizedCustomerEmail,
+          customer_phone: customerPhone.trim(),
+          amount_clp: line.amountClp,
+          status: "pending",
+          shop_order_id: orderId,
+        });
+      }
+    }
+
     step = "mercado-pago";
     const mpProductItems =
       couponDiscount > 0
@@ -276,13 +426,22 @@ export async function POST(req: Request) {
               currency_id: "CLP",
             },
           ]
-        : items.map((i) => ({
-            id: String(i.id),
-            title: i.name,
-            quantity: i.qty,
-            unit_price: Number(getDiscountedPrice(i)),
-            currency_id: "CLP",
-          }));
+        : [
+            ...items.map((i) => ({
+              id: String(i.id),
+              title: i.name,
+              quantity: i.qty,
+              unit_price: Number(getDiscountedPrice(i)),
+              currency_id: "CLP",
+            })),
+            ...ebookLines.map((e) => ({
+              id: `ebook-${e.ebookId}`,
+              title: `E-book: ${e.title}`,
+              quantity: 1,
+              unit_price: e.amountClp,
+              currency_id: "CLP",
+            })),
+          ];
     const mpItems = [
       ...mpProductItems,
       ...(deliveryCost > 0
