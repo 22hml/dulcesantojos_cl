@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 type Props = {
@@ -14,7 +14,12 @@ export default function EbookPdfPreviewModal({
   title,
   onClose,
 }: Props) {
-  const previewUrl = `/api/ebooks/${ebookId}/preview`;
+  const [mounted, setMounted] = useState(false);
+  const previewUrl = `/api/ebooks/${ebookId}/preview#view=FitH&toolbar=0`;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -29,52 +34,48 @@ export default function EbookPdfPreviewModal({
     };
   }, [onClose]);
 
+  if (!mounted) return null;
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`Vista previa PDF: ${title}`}
-      className="fixed inset-0 z-[800] flex flex-col bg-black/90 p-3 sm:p-6"
+      className="fixed inset-0 z-[800] flex flex-col p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] sm:p-6"
+      style={{ background: "rgba(0,0,0,0.88)" }}
     >
-      <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
-        <p className="truncate font-outfit text-sm font-medium text-white">
+      <button
+        type="button"
+        onClick={onClose}
+        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top,0px))] z-10 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-sm text-white"
+      >
+        Cerrar
+      </button>
+
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col pt-10">
+        <p className="mb-3 shrink-0 truncate pr-20 font-outfit text-sm font-medium text-white">
           Vista previa · {title}
         </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="shrink-0 rounded border border-white/25 px-3 py-1 text-sm text-white"
+        <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-white/15 bg-neutral-900">
+          <iframe
+            src={previewUrl}
+            title={`Vista previa del PDF ${title}`}
+            className="block h-full min-h-[55vh] w-full min-w-0 flex-1 border-0 sm:min-h-[65vh]"
+          />
+        </div>
+        <a
+          href={`/api/ebooks/${ebookId}/preview`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 shrink-0 text-center text-[0.7rem] font-medium text-gold/80 underline-offset-2 hover:text-gold hover:underline"
         >
-          Cerrar
-        </button>
+          Abrir vista previa en pestaña nueva
+        </a>
+        <p className="mt-2 shrink-0 text-center text-[0.65rem] text-white/50">
+          Muestra solo las primeras páginas. El PDF completo se envía por correo
+          tras el pago.
+        </p>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-white/15 bg-neutral-900">
-        <object
-          data={previewUrl}
-          type="application/pdf"
-          className="h-full w-full min-h-[60vh]"
-          aria-label={`Vista previa del PDF ${title}`}
-        >
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-white/80">
-            <p>
-              Tu navegador no muestra el PDF embebido. Abre la vista previa en
-              una pestaña nueva.
-            </p>
-            <a
-              href={previewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded bg-gold px-4 py-2 font-semibold text-black"
-            >
-              Abrir vista previa
-            </a>
-          </div>
-        </object>
-      </div>
-      <p className="mt-2 shrink-0 text-center text-[0.65rem] text-white/50">
-        Muestra solo las primeras páginas. El PDF completo se envía por correo
-        tras el pago.
-      </p>
     </div>,
     document.body
   );
