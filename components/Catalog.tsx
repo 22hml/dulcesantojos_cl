@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useShopMode } from "@/context/ShopModeContext";
 import type { Product } from "@/types";
-import type { ShopMode } from "@/context/ShopModeContext";
+import type { CatalogShopMode } from "@/context/ShopModeContext";
 import ProductCard from "./ProductCard";
 
 const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER;
@@ -21,9 +21,11 @@ export default function Catalog({ initialProducts, demoMode = false }: Props) {
     setFilter("Todos");
   }, [mode]);
 
+  const catalogMode: CatalogShopMode = mode === "shop" ? "shop" : "pasteleria";
+
   const modeProducts = useMemo(
-    () => initialProducts.filter((p) => p.mode === mode),
-    [initialProducts, mode]
+    () => initialProducts.filter((p) => p.mode === catalogMode),
+    [initialProducts, catalogMode]
   );
 
   const categories = useMemo(() => {
@@ -42,7 +44,7 @@ export default function Catalog({ initialProducts, demoMode = false }: Props) {
       ? modeProducts
       : modeProducts.filter((p) => p.category === filter);
 
-  const header = getSectionHeader(mode);
+  const header = getSectionHeader(catalogMode);
 
   return (
     <section id="catalogo" className="bg-theme-base px-[4%] py-12 sm:px-[5%] sm:py-20">
@@ -76,7 +78,7 @@ export default function Catalog({ initialProducts, demoMode = false }: Props) {
         </div>
       </div>
 
-      {mode === "shop" && (
+      {catalogMode === "shop" && (
         <div className="mb-10 flex items-center gap-4 rounded border border-gold/15 bg-card p-5 text-[0.85rem] leading-relaxed text-gray">
           <span className="shrink-0 text-2xl">📦</span>
           <p>
@@ -118,7 +120,7 @@ export default function Catalog({ initialProducts, demoMode = false }: Props) {
   );
 }
 
-function getSectionHeader(mode: ShopMode) {
+function getSectionHeader(mode: CatalogShopMode) {
   if (mode === "shop") {
     return {
       label: "Dulces Antojos Shop",

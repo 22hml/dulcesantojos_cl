@@ -10,11 +10,11 @@ import FeaturesBar from "@/components/FeaturesBar";
 import SiteFooter from "@/components/SiteFooter";
 import CartLayer from "@/components/CartLayer";
 import { getHomeData } from "@/lib/home-data";
-import SeasonalNavidadSection from "@/components/SeasonalNavidadSection";
-import { isNavidadSeasonActive } from "@/lib/seasonal";
-import { buildNavidadCakeGallery } from "@/lib/navidad-cake-gallery";
 import { isNavidadFestiveEnabled } from "@/lib/navidad-festive";
+import { isNavidadSeasonActive } from "@/lib/seasonal";
 import ChristmasMusicToggle from "@/components/navidad/ChristmasMusicToggle";
+import HomeFeaturedSection from "@/components/HomeFeaturedSection";
+import HomeModeSync from "@/components/HomeModeSync";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -22,24 +22,22 @@ export const metadata: Metadata = {
 
 export const revalidate = 120;
 
-export default async function Home() {
+type Props = {
+  searchParams: { mode?: string };
+};
+
+export default async function Home({ searchParams }: Props) {
   const { products, heroItems, demoMode } = await getHomeData();
-  const showNavidad = isNavidadSeasonActive();
-  const festive = showNavidad && isNavidadFestiveEnabled();
-  const galleryItems = festive ? buildNavidadCakeGallery(products) : [];
+  const festive =
+    isNavidadSeasonActive() && isNavidadFestiveEnabled();
 
   return (
     <>
+      <HomeModeSync modeParam={searchParams.mode} />
       <Navbar />
       <main>
         <HeroFull initialItems={heroItems} festive={festive} />
-        {showNavidad && (
-          <SeasonalNavidadSection
-            products={products}
-            galleryItems={galleryItems}
-            festive={festive}
-          />
-        )}
+        <HomeFeaturedSection />
         <TrustBar />
         <MarqueeBar />
         <Catalog initialProducts={products} demoMode={demoMode} />

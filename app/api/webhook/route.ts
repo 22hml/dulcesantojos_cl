@@ -1,6 +1,4 @@
-import {
-  confirmOrderFromPayment,
-} from "@/lib/mp-order";
+import { confirmPaymentFromMercadoPago } from "@/lib/mp-order";
 import {
   extractPaymentIdFromWebhook,
   verifyMpWebhookSignature,
@@ -35,7 +33,7 @@ async function handleNotification(req: Request): Promise<Response> {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  const result = await confirmOrderFromPayment(paymentId);
+  const result = await confirmPaymentFromMercadoPago(paymentId);
   if (result.ok && result.orderId) {
     console.log("Pedido pagado:", result.orderId, "pago:", paymentId);
   }

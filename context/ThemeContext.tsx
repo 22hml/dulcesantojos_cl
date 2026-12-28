@@ -24,28 +24,23 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme] = useState<Theme>("dark");
 
   useEffect(() => {
-    const stored = localStorage.getItem("da-theme") as Theme | null;
-    if (stored === "light" || stored === "dark") {
-      setThemeState(stored);
-      document.documentElement.setAttribute("data-theme", stored);
-    } else {
-      document.documentElement.setAttribute("data-theme", "dark");
+    document.documentElement.setAttribute("data-theme", "dark");
+    try {
+      localStorage.setItem("da-theme", "dark");
+    } catch {
+      /* ignore */
     }
   }, []);
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("da-theme", theme);
-  }, [theme]);
-
-  const setTheme = useCallback((t: Theme) => setThemeState(t), []);
-  const toggleTheme = useCallback(
-    () => setThemeState((prev) => (prev === "dark" ? "light" : "dark")),
-    []
-  );
+  const setTheme = useCallback((_t: Theme) => {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }, []);
+  const toggleTheme = useCallback(() => {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }, []);
 
   const value = useMemo(
     () => ({ theme, toggleTheme, setTheme }),

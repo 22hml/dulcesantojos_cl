@@ -1,12 +1,31 @@
-import { fetchMpPayment } from "@/lib/mp-payment";
+import {
+  confirmEbookOrderFromPayment,
+  isEbookExternalReference,
+} from "@/lib/ebook-mp-order";
+import { fetchMpPayment, type MpPayment } from "@/lib/mp-payment";
 import { sendOrderPaidEmails } from "@/lib/order-email";
 import { serviceGetOrder, serviceRpc } from "@/lib/supabase-service";
 
-/** Confirma pedido si el pago está approved (idempotente, estilo goncy). */
-export async function confirmOrderFromPayment(
+/** Webhook / verificación: enruta a pedido tienda o e-book según external_reference. */
+export async function confirmPaymentFromMercadoPago(
   paymentId: string
 ): Promise<{ ok: boolean; orderId?: number; skipped?: boolean }> {
   const payment = await fetchMpPayment(paymentId);
+  if (!payment) return { ok: false };
+
+  if (isEbookExternalReference(payment.external_reference)) {
+    return confirmEbookOrderFromPayment(paymentId, payment);
+  }
+
+  return confirmOrderFromPayment(paymentId, payment);
+}
+
+/** Confirma pedido si el pago está approved (idempotente, estilo goncy). */
+export async function confirmOrderFromPayment(
+  paymentId: string,
+  paymentMaybe?: MpPayment | null
+): Promise<{ ok: boolean; orderId?: number; skipped?: boolean }> {
+  const payment = paymentMaybe ?? (await fetchMpPayment(paymentId));
   if (!payment) return { ok: false };
 
   if (payment.status !== "approved") {

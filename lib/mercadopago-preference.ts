@@ -11,6 +11,10 @@ type CreatePreferenceInput = {
   items: MpItem[];
   backBase: string;
   useSandbox: boolean;
+  /** Referencia MP (p. ej. ebook_42). Por defecto el id numérico del pedido. */
+  externalReference?: string;
+  /** Prefijo de ruta antes de /pedido/success (p. ej. "/ebooks"). */
+  returnPathPrefix?: string;
 };
 
 export type MpPreferenceResponse = {
@@ -73,8 +77,12 @@ export async function createMercadoPagoPreference(
   const backBase = input.backBase.replace(/\/$/, "");
   const isLocalBack = backBase.includes("localhost") || backBase.includes("127.0.0.1");
 
+  const pathPrefix = (input.returnPathPrefix || "").replace(/\/$/, "");
+  const pedidoBase = pathPrefix ? `${pathPrefix}/pedido` : "/pedido";
+
   const body: Record<string, unknown> = {
-    external_reference: String(input.orderId),
+    external_reference:
+      input.externalReference?.trim() || String(input.orderId),
     items: input.items.map((i) => ({
       id: String(i.id),
       title: i.title.slice(0, 256),
@@ -83,9 +91,9 @@ export async function createMercadoPagoPreference(
       currency_id: i.currency_id || "CLP",
     })),
     back_urls: {
-      success: `${backBase}/pedido/success`,
-      failure: `${backBase}/pedido/failure`,
-      pending: `${backBase}/pedido/pending`,
+      success: `${backBase}${pedidoBase}/success`,
+      failure: `${backBase}${pedidoBase}/failure`,
+      pending: `${backBase}${pedidoBase}/pending`,
     },
   };
 

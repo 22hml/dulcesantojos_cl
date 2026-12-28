@@ -205,3 +205,106 @@ export async function serviceUpdateOrder(
     throw new Error(err?.message || `No se pudo actualizar pedido (${res.status})`);
   }
 }
+
+export async function serviceInsertEbookOrder(row: Record<string, unknown>) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(`${url}/rest/v1/ebook_orders`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify(row),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    const err = data as { message?: string };
+    throw new Error(
+      err?.message || `No se pudo crear pedido e-book (${res.status})`
+    );
+  }
+
+  const rows = data as { id: number }[];
+  return rows[0]?.id;
+}
+
+export async function serviceGetEbookOrder(orderId: number) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(
+    `${url}/rest/v1/ebook_orders?id=eq.${orderId}&select=*,ebooks(id,title,slug,cover_url,pdf_path)&limit=1`,
+    {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+      next: { revalidate: 0 },
+    }
+  );
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = data as { message?: string };
+    throw new Error(
+      err?.message || `No se pudo leer pedido e-book (${res.status})`
+    );
+  }
+
+  const rows = (await res.json()) as Record<string, unknown>[];
+  return rows[0] ?? null;
+}
+
+export async function serviceUpdateEbookOrder(
+  orderId: number,
+  fields: Record<string, unknown>
+) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(`${url}/rest/v1/ebook_orders?id=eq.${orderId}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(fields),
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    const err = data as { message?: string };
+    throw new Error(
+      err?.message || `No se pudo actualizar pedido e-book (${res.status})`
+    );
+  }
+}
+
+export async function serviceGetEbookById(ebookId: number) {
+  const { url, key } = getServiceConfig();
+  const res = await fetch(
+    `${url}/rest/v1/ebooks?id=eq.${ebookId}&select=*&limit=1`,
+    {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+      next: { revalidate: 0 },
+    }
+  );
+
+  if (!res.ok) return null;
+  const rows = (await res.json()) as Record<string, unknown>[];
+  return rows[0] ?? null;
+}
+
+export function parseEbookExternalReference(
+  ref: string | undefined
+): number | null {
+  if (!ref) return null;
+  const m = /^ebook_(\d+)$/.exec(ref.trim());
+  if (!m) return null;
+  const id = Number(m[1]);
+  return Number.isNaN(id) ? null : id;
+}
