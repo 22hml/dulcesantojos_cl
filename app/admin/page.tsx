@@ -22,6 +22,7 @@ import {
 } from "@/lib/order-admin";
 import HeroSlotsEditor from "@/components/admin/HeroSlotsEditor";
 import EbooksAdminPanel from "@/components/admin/EbooksAdminPanel";
+import FeaturedAdminPanel from "@/components/admin/FeaturedAdminPanel";
 import { mergeHeroSlots } from "@/lib/hero-slots";
 import type { HeroSlot } from "@/types/hero";
 
@@ -49,7 +50,13 @@ const emptyProduct = (): Partial<Product> => ({
 
 const DISCOUNT_OPTIONS = [5, 10, 15, 20, 25, 30, 50] as const;
 
-type Tab = "products" | "orders" | "zones" | "coupons" | "ebooks";
+type Tab =
+  | "products"
+  | "orders"
+  | "zones"
+  | "coupons"
+  | "ebooks"
+  | "featured";
 
 const emptyCoupon = (): Partial<Coupon> => ({
   code: "",
@@ -642,6 +649,7 @@ export default function AdminPage() {
     { id: "coupons", label: "Cupones" },
     { id: "zones", label: "Despacho" },
     { id: "ebooks", label: "E-books" },
+    { id: "featured", label: "Destacada" },
   ];
 
   return (
@@ -1226,6 +1234,8 @@ export default function AdminPage() {
         )}
 
         {tab === "ebooks" && <EbooksAdminPanel inputCls={inputCls} />}
+
+        {tab === "featured" && <FeaturedAdminPanel inputCls={inputCls} />}
 
         {tab === "zones" && (
           <section>

@@ -8,7 +8,9 @@ import {
   useState,
 } from "react";
 
-export type ShopMode = "pasteleria" | "shop";
+export type ShopMode = "pasteleria" | "shop" | "ebooks";
+
+export type CatalogShopMode = "pasteleria" | "shop";
 
 type ShopModeContextValue = {
   mode: ShopMode;

@@ -15,13 +15,15 @@ import EbookCheckoutModal from "@/components/ebooks/EbookCheckoutModal";
 
 type Props = {
   ebook: PublicEbook;
+  itemBadge?: string | null;
 };
 
-export default function EbookCard({ ebook }: Props) {
+export default function EbookCard({ ebook, itemBadge }: Props) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const price = getEffectivePriceClp(ebook);
   const promoOn = isPromoActive(ebook);
   const promoBadge = promoOn ? formatPromoEndBadge(ebook.promo_ends_at) : null;
+  const badge = itemBadge?.trim() || promoBadge;
   const usdUrl =
     ebook.external_usd_url?.trim() ||
     (ebook.price_usd != null
@@ -30,73 +32,88 @@ export default function EbookCard({ ebook }: Props) {
 
   return (
     <>
-      <article className="flex flex-col overflow-hidden rounded-xl border border-gold/25 bg-theme-card shadow-[0_0_0_1px_rgba(201,162,39,0.08)]">
-        <div className="relative aspect-[4/5] w-full bg-theme-elevated sm:aspect-[3/4]">
+      <article className="group bg-card transition-colors hover:bg-card2">
+        <div
+          className="relative h-[180px] overflow-hidden sm:h-[220px]"
+          style={{
+            background: `linear-gradient(145deg, var(--img-gradient-from), var(--img-gradient-to))`,
+          }}
+        >
           {ebook.cover_url ? (
             <Image
               src={ebook.cover_url}
               alt={ebook.title}
               fill
-              className="object-cover"
-              sizes="(max-width: 640px) 100vw, 400px"
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              sizes="(max-width: 640px) 100vw, 33vw"
               unoptimized={!isSupabaseStorageUrl(ebook.cover_url)}
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-5xl text-gold/40">
+            <div className="flex h-full items-center justify-center text-[5rem]">
               📖
             </div>
           )}
-          {promoBadge && (
-            <span className="absolute left-3 top-3 max-w-[85%] rounded-md bg-gold px-2.5 py-1 text-[0.65rem] font-semibold uppercase leading-snug tracking-wide text-black">
-              {promoBadge}
+
+          <span className="pointer-events-none absolute left-3 top-3 rounded-sm bg-theme-card/90 px-3 py-1 text-[0.65rem] font-semibold uppercase tracking-wider text-gold">
+            E-book
+          </span>
+          {badge && (
+            <span className="pointer-events-none absolute right-3 top-3 max-w-[70%] rounded-sm bg-gold px-2.5 py-1 text-[0.62rem] font-bold uppercase leading-snug tracking-wider text-black">
+              {badge}
             </span>
           )}
         </div>
-        <div className="flex flex-1 flex-col p-5">
-          <h2 className="font-bebas text-2xl tracking-wide text-theme">
+
+        <div className="p-6 pb-7">
+          <p className="mb-1.5 text-[0.65rem] font-medium uppercase tracking-[0.15em] text-gold-dark">
+            Digital
+          </p>
+          <h3 className="font-bebas text-[1.45rem] leading-none tracking-wide text-theme">
             {ebook.title}
-          </h2>
+          </h3>
           {ebook.description && (
-            <p className="mt-2 flex-1 whitespace-pre-line text-sm leading-relaxed text-theme-muted">
+            <p className="mt-2 line-clamp-3 text-[0.82rem] font-light leading-relaxed text-gray">
               {ebook.description}
             </p>
           )}
-          <div className="mt-5 space-y-1">
-            <p className="font-bebas text-2xl text-gold">
+          <div className="mt-5">
+            <p className="text-[0.62rem] uppercase tracking-wider text-gray">
+              Precio
+            </p>
+            {promoOn && ebook.price_clp > price && (
+              <p className="font-outfit text-[0.72rem] text-gray line-through">
+                {formatCLP(ebook.price_clp)}
+              </p>
+            )}
+            <p className="font-bebas text-[1.75rem] leading-none text-gold">
               {formatCLP(price)}
-              {promoOn && ebook.price_clp > price && (
-                <span className="ml-2 text-base text-theme-muted line-through">
-                  {formatCLP(ebook.price_clp)}
-                </span>
-              )}
             </p>
             {ebook.price_usd != null && (
-              <p className="text-xs text-theme-muted">
-                {formatCLP(price)} / USD ${Number(ebook.price_usd).toFixed(0)}
+              <p className="text-[0.68rem] text-gray">
+                USD ${Number(ebook.price_usd).toFixed(0)}
               </p>
             )}
           </div>
-          <div className="mt-5 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => setCheckoutOpen(true)}
-              className="w-full rounded bg-gold py-3 font-outfit text-sm font-bold uppercase tracking-wide text-black transition hover:bg-gold-light"
+          <button
+            type="button"
+            onClick={() => setCheckoutOpen(true)}
+            className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black"
+          >
+            Comprar · Mercado Pago
+          </button>
+          {ebook.price_usd != null && usdUrl && (
+            <a
+              href={usdUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 block w-full rounded-sm border border-theme py-2 text-center font-outfit text-[0.68rem] font-semibold uppercase tracking-wide text-theme-muted transition hover:border-gold hover:text-gold"
             >
-              Comprar · Mercado Pago
-            </button>
-            {ebook.price_usd != null && usdUrl && (
-              <a
-                href={usdUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full rounded border border-theme py-2.5 text-center font-outfit text-xs font-semibold uppercase tracking-wide text-theme-muted transition hover:border-gold hover:text-gold"
-              >
-                Fuera de Chile · USD ${Number(ebook.price_usd).toFixed(0)}
-              </a>
-            )}
-          </div>
+              Fuera de Chile · USD
+            </a>
+          )}
         </div>
       </article>
+
       {checkoutOpen && (
         <EbookCheckoutModal
           ebook={ebook}

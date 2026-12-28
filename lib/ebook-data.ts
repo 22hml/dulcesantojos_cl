@@ -21,7 +21,7 @@ async function loadPublishedEbooks(): Promise<EbooksPageData> {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    return { ebooks: [], demoMode: true };
+    return { ebooks: DEMO_EBOOKS, demoMode: true };
   }
 
   const supabase = createClient(url, key);
@@ -33,11 +33,16 @@ async function loadPublishedEbooks(): Promise<EbooksPageData> {
 
   if (error) {
     console.warn("public_ebooks:", error.message);
-    return { ebooks: [], demoMode: false };
+    return { ebooks: DEMO_EBOOKS, demoMode: true };
+  }
+
+  const published = (data ?? []) as PublicEbook[];
+  if (published.length === 0) {
+    return { ebooks: DEMO_EBOOKS, demoMode: true };
   }
 
   return {
-    ebooks: (data ?? []) as PublicEbook[],
+    ebooks: published,
     demoMode: false,
   };
 }

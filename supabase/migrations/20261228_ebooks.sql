@@ -238,3 +238,79 @@ CREATE POLICY "ebooks private service delete"
   ON storage.objects FOR DELETE
   TO service_role
   USING (bucket_id = 'ebooks-private');
+
+-- ─── Sección destacada en home (admin) ───────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS home_featured_section (
+  id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  enabled boolean NOT NULL DEFAULT false,
+  badge text,
+  title text NOT NULL DEFAULT 'Destacados',
+  subtitle text,
+  show_image boolean NOT NULL DEFAULT true,
+  show_description boolean NOT NULL DEFAULT true,
+  show_price boolean NOT NULL DEFAULT true,
+  show_badge boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO home_featured_section (id, enabled, badge, title, subtitle)
+VALUES (
+  1,
+  false,
+  'PROMOCIÓN',
+  'Promociones en Dulces Antojos',
+  'Productos y e-books seleccionados por nuestro equipo.'
+)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS home_featured_items (
+  id serial PRIMARY KEY,
+  item_type text NOT NULL CHECK (item_type IN ('product', 'ebook')),
+  product_id integer REFERENCES products (id) ON DELETE CASCADE,
+  ebook_id integer REFERENCES ebooks (id) ON DELETE CASCADE,
+  sort_order integer NOT NULL DEFAULT 0,
+  item_badge text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT home_featured_items_target_chk CHECK (
+    (item_type = 'product' AND product_id IS NOT NULL AND ebook_id IS NULL)
+    OR (item_type = 'ebook' AND ebook_id IS NOT NULL AND product_id IS NULL)
+  )
+);
+
+CREATE INDEX IF NOT EXISTS home_featured_items_sort_idx
+  ON home_featured_items (sort_order, id);
+
+ALTER TABLE home_featured_section ENABLE ROW LEVEL SECURITY;
+ALTER TABLE home_featured_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "home_featured_section_public" ON home_featured_section;
+CREATE POLICY "home_featured_section_public"
+  ON home_featured_section FOR SELECT
+  TO anon, authenticated
+  USING (enabled = true);
+
+DROP POLICY IF EXISTS "home_featured_section_service" ON home_featured_section;
+CREATE POLICY "home_featured_section_service"
+  ON home_featured_section FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "home_featured_items_public" ON home_featured_items;
+CREATE POLICY "home_featured_items_public"
+  ON home_featured_items FOR SELECT
+  TO anon, authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM home_featured_section s
+      WHERE s.id = 1 AND s.enabled = true
+    )
+  );
+
+DROP POLICY IF EXISTS "home_featured_items_service" ON home_featured_items;
+CREATE POLICY "home_featured_items_service"
+  ON home_featured_items FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
