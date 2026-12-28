@@ -1,5 +1,4 @@
-import { readFile } from "fs/promises";
-import path from "path";
+import { EBOOK_DELIVERY_EMAIL_HTML } from "@/lib/ebook-email-template";
 import { EBOOK_EMAIL_ATTACH_MAX_BYTES } from "@/lib/ebook-pdf-storage";
 import { formatCLP } from "@/lib/format";
 import { isValidEmail } from "@/types/delivery";
@@ -20,16 +19,6 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-}
-
-const templateCache = new Map<string, string>();
-
-async function loadTemplate(fileName: string): Promise<string> {
-  const cached = templateCache.get(fileName);
-  if (cached) return cached;
-  const template = await readFile(path.join(process.cwd(), fileName), "utf8");
-  templateCache.set(fileName, template);
-  return template;
 }
 
 type TemplateContext = Record<string, string | boolean>;
@@ -124,8 +113,7 @@ export async function sendEbookDeliveryEmail(payload: EbookDeliveryPayload) {
     Boolean(payload.pdfBuffer && payload.pdfBuffer.length > 0) &&
     payload.pdfBuffer!.length <= EBOOK_EMAIL_ATTACH_MAX_BYTES;
 
-  const template = await loadTemplate("email-ebook.html");
-  const html = renderTemplate(template, {
+  const html = renderTemplate(EBOOK_DELIVERY_EMAIL_HTML, {
     customer_name: payload.customerName.trim() || "Cliente",
     ebook_title: payload.ebookTitle,
     cover_url: payload.coverUrl || "",
