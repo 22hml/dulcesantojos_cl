@@ -15,6 +15,7 @@ import { isNavidadSeasonActive } from "@/lib/seasonal";
 import { buildNavidadCakeGallery } from "@/lib/navidad-cake-gallery";
 import { isNavidadFestiveEnabled } from "@/lib/navidad-festive";
 import ChristmasMusicToggle from "@/components/navidad/ChristmasMusicToggle";
+import EbooksHomeTeaser from "@/components/ebooks/EbooksHomeTeaser";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -41,6 +42,7 @@ export default async function Home() {
           />
         )}
         <TrustBar />
+        <EbooksHomeTeaser />
         <MarqueeBar />
         <Catalog initialProducts={products} demoMode={demoMode} />
         <CategoryExploreLinks />

@@ -6,7 +6,6 @@ import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { buildConsultWhatsAppUrl } from "@/lib/whatsapp";
 import { useCart } from "@/context/CartContext";
 import { useShopMode, type ShopMode } from "@/context/ShopModeContext";
-import { useTheme } from "@/context/ThemeContext";
 
 function ModeToggle({
   mode,
@@ -54,7 +53,6 @@ function ModeToggle({
 export default function Navbar() {
   const { itemCount, openCart } = useCart();
   const { mode, setMode, scrollToCatalog } = useShopMode();
-  const { theme, toggleTheme } = useTheme();
   const waHref = buildConsultWhatsAppUrl();
 
   function handleModeChange(next: ShopMode) {
@@ -78,15 +76,19 @@ export default function Navbar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded border border-theme text-lg transition hover:border-gold"
-            aria-label={theme === "dark" ? "Modo claro" : "Modo oscuro"}
-            title={theme === "dark" ? "Modo claro" : "Modo oscuro"}
+          <Link
+            href="/ebooks"
+            className="hidden rounded border border-gold/40 px-2.5 py-2 font-outfit text-[0.68rem] font-semibold uppercase tracking-wide text-gold transition hover:border-gold hover:bg-gold/10 sm:inline-block sm:text-[0.72rem]"
           >
-            {theme === "dark" ? "☀️" : "🌙"}
-          </button>
+            E-books
+          </Link>
+          <Link
+            href="/ebooks"
+            className="inline-flex h-9 items-center rounded border border-gold/40 px-2 font-outfit text-[0.65rem] font-semibold uppercase tracking-wide text-gold sm:hidden"
+            aria-label="E-books"
+          >
+            📖
+          </Link>
           {waHref && (
             <a
               href={waHref}
