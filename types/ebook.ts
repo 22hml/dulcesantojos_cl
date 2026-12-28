@@ -10,6 +10,8 @@ export type PublicEbook = {
   price_usd: number | null;
   external_usd_url: string | null;
   sort_order: number;
+  /** Vista pública: indica si hay PDF en storage privado (sin exponer ruta). */
+  has_pdf?: boolean;
 };
 
 export type Ebook = PublicEbook & {

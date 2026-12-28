@@ -98,8 +98,8 @@ export default function Navbar() {
   }
 
   return (
-    <header className="fixed top-0 z-[600] w-full border-b border-gold/10 bg-theme-nav backdrop-blur-xl">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-0 sm:h-[68px]">
+    <header className="fixed top-0 z-[600] w-full max-w-[100vw] border-b border-gold/10 bg-theme-nav backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl min-w-0 items-center justify-between gap-1.5 px-2 py-2 sm:gap-2 sm:px-5 sm:py-0 sm:h-[68px]">
         <Link
           href="/"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -128,10 +128,10 @@ export default function Navbar() {
           <button
             type="button"
             onClick={openCart}
-            className="flex items-center gap-1.5 rounded bg-gold px-2.5 py-2 font-outfit text-[0.72rem] font-bold uppercase tracking-wide text-black transition hover:bg-gold-light sm:gap-2 sm:px-4 sm:text-[0.8rem]"
+            className="flex max-w-[9.5rem] items-center gap-1 rounded bg-gold px-2 py-2 font-outfit text-[0.68rem] font-bold uppercase tracking-wide text-black transition hover:bg-gold-light min-[360px]:max-w-none min-[360px]:gap-1.5 min-[360px]:px-2.5 sm:gap-2 sm:px-4 sm:text-[0.8rem]"
           >
-            <span className="sm:hidden">🛒</span>
-            <span className="hidden min-[380px]:inline">Carrito</span>
+            <span className="shrink-0 sm:hidden">🛒</span>
+            <span className="hidden truncate min-[360px]:inline">Carrito</span>
             <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-theme bg-theme-card px-1 text-[0.65rem] font-bold text-gold">
               {itemCount}
             </span>

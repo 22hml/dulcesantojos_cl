@@ -207,12 +207,12 @@ VALUES (
   'ebooks-private',
   'ebooks-private',
   false,
-  104857600,
+  52428800,
   ARRAY['application/pdf']
 )
 ON CONFLICT (id) DO UPDATE SET
   public = false,
-  file_size_limit = 104857600,
+  file_size_limit = 52428800,
   allowed_mime_types = ARRAY['application/pdf'];
 
 DROP POLICY IF EXISTS "ebooks private service read" ON storage.objects;

@@ -1,9 +1,10 @@
-export type HeroSlotKind = "empty" | "product" | "custom";
+export type HeroSlotKind = "empty" | "product" | "custom" | "ebook";
 
 export type HeroSlot = {
   slot: number;
   kind: HeroSlotKind;
   product_id: number | null;
+  ebook_id?: number | null;
   image_url: string | null;
   caption: string | null;
   alt_text: string | null;
@@ -16,4 +17,5 @@ export type HeroGridItem = {
   alt: string;
   caption?: string | null;
   isEmpty?: boolean;
+  href?: string | null;
 };

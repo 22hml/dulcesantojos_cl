@@ -37,6 +37,28 @@ export function formatPromoEndBadge(
   return `Precio promocional hasta el ${label}`;
 }
 
+/** Badge corto para tarjetas (no tapa la portada). */
+export function formatCompactPromoBadge(
+  promoEndsAt: string | null,
+  now: Date = new Date()
+): string | null {
+  if (!promoEndsAt) return "PROMO";
+  const ends = new Date(promoEndsAt);
+  if (Number.isNaN(ends.getTime()) || now.getTime() > ends.getTime()) return null;
+
+  const parts = new Intl.DateTimeFormat("es-CL", {
+    day: "numeric",
+    month: "short",
+    timeZone: SANTIAGO_TZ,
+  }).formatToParts(ends);
+  const day = parts.find((p) => p.type === "day")?.value;
+  const month = parts.find((p) => p.type === "month")?.value?.replace(/\.$/, "");
+  if (day && month) {
+    return `PROMO HASTA ${day} ${month.toUpperCase()}`;
+  }
+  return "PROMO";
+}
+
 export function slugifyTitle(title: string): string {
   return title
     .normalize("NFD")

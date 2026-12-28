@@ -1,5 +1,6 @@
 import {
   confirmEbookOrderFromPayment,
+  fulfillEbookOrdersForShopOrder,
   isEbookExternalReference,
 } from "@/lib/ebook-mp-order";
 import { fetchMpPayment, type MpPayment } from "@/lib/mp-payment";
@@ -65,6 +66,12 @@ export async function confirmOrderFromPayment(
       } catch (emailError) {
         console.error("No se pudieron enviar correos del pedido:", emailError);
       }
+    }
+
+    try {
+      await fulfillEbookOrdersForShopOrder(orderId, String(paymentId));
+    } catch (ebookErr) {
+      console.error("Entrega e-books del pedido mixto:", ebookErr);
     }
 
     return { ok: true, orderId };

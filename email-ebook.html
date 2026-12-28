@@ -19,7 +19,11 @@
         <tr>
           <td style="padding:28px 24px;color:#e8e0d4;font-size:16px;line-height:1.65;">
             <p style="margin:0 0 16px;">Hola <strong style="color:#f5f0e8;">{{customer_name}}</strong>,</p>
-            <p style="margin:0 0 20px;">Con mucho cariño desde Santiago, te enviamos tu e-book <strong style="color:#c9a227;">{{ebook_title}}</strong>. Lo encontrarás adjunto en este correo (PDF).</p>
+            {{#if pdf_attached}}
+            <p style="margin:0 0 20px;">Con mucho cariño desde Santiago, te enviamos tu e-book <strong style="color:#c9a227;">{{ebook_title}}</strong>. Lo encontrarás <strong>adjunto en este correo</strong> (PDF) y también con el botón de descarga abajo.</p>
+            {{else}}
+            <p style="margin:0 0 20px;">Con mucho cariño desde Santiago, te enviamos tu e-book <strong style="color:#c9a227;">{{ebook_title}}</strong>. Por el tamaño del archivo, el PDF <strong>no va adjunto</strong>: usa el botón dorado de abajo para descargarlo (enlace seguro 7 días).</p>
+            {{/if}}
             {{#if cover_url}}
             <p style="margin:0 0 20px;text-align:center;">
               <img src="{{cover_url}}" alt="{{ebook_title}}" width="200" style="max-width:200px;width:100%;border-radius:8px;border:1px solid #c9a22755;" />
@@ -42,7 +46,7 @@
                 </td>
               </tr>
             </table>
-            <p style="margin:0 0 16px;font-size:13px;color:#aaa;text-align:center;">Respaldo por si tu cliente de correo bloquea adjuntos grandes.</p>
+            <p style="margin:0 0 16px;font-size:13px;color:#aaa;text-align:center;">Guárdalo en tu dispositivo; el enlace es válido 7 días.</p>
             {{/if}}
             <p style="margin:0 0 12px;font-size:14px;color:#ccc;"><strong>Tip:</strong> Si no ves el PDF, revisa la carpeta <em>Spam</em> o <em>Promociones</em>.</p>
             <p style="margin:0;font-size:14px;color:#aaa;">Cualquier duda, respóndenos a este correo o escríbenos por WhatsApp. ¡Que disfrutes cocinando!</p>

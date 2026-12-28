@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
+import CartLayer from "@/components/CartLayer";
 import SiteFooter from "@/components/SiteFooter";
 import EbooksCatalog from "@/components/ebooks/EbooksCatalog";
 import { getPublishedEbooks } from "@/lib/ebook-data";
@@ -24,6 +25,7 @@ export default async function EbooksPage() {
         <EbooksCatalog ebooks={ebooks} demoMode={demoMode} />
       </main>
       <SiteFooter />
+      <CartLayer />
     </>
   );
 }

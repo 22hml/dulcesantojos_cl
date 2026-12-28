@@ -49,12 +49,17 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
   font-family: var(--font-outfit), system-ui, sans-serif;
+  overflow-x: clip;
+  max-width: 100%;
+  position: relative;
 }
 
 ::-webkit-scrollbar {

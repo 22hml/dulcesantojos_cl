@@ -1,13 +1,20 @@
+import { EBOOK_EMAIL_ATTACH_MAX_BYTES } from "@/lib/ebook-pdf-storage";
 import {
   buildSignedEbookPdfUrl,
   downloadEbookPdf,
+  getEbookPdfByteSize,
   sendEbookDeliveryEmail,
 } from "@/lib/ebook-email";
 import type { MpPayment } from "@/lib/mp-payment";
 import { fetchMpPayment } from "@/lib/mp-payment";
 import {
-  parseEbookExternalReference,
+  parseEbookCheckoutReference,
+  type EbookCheckoutReference,
+} from "@/lib/ebook-external-ref";
+import {
+  fulfillEbookOrdersAfterShopPayment,
   serviceGetEbookOrder,
+  serviceListEbookOrdersByShopOrder,
   serviceRpc,
 } from "@/lib/supabase-service";
 
@@ -68,7 +75,11 @@ async function fulfillEbookPdfDelivery(
     }
 
     const signedUrl = await buildSignedEbookPdfUrl(pdfPath);
-    const pdfBuffer = await downloadEbookPdf(pdfPath);
+    const byteSize = await getEbookPdfByteSize(pdfPath);
+    const pdfBuffer =
+      byteSize != null && byteSize <= EBOOK_EMAIL_ATTACH_MAX_BYTES
+        ? await downloadEbookPdf(pdfPath)
+        : null;
 
     await sendEbookDeliveryEmail({
       orderId,
@@ -94,6 +105,38 @@ async function fulfillEbookPdfDelivery(
   });
 }
 
+async function confirmEbookOrdersFromReference(
+  paymentId: string,
+  parsed: EbookCheckoutReference
+): Promise<{ ok: boolean; orderId?: number }> {
+  const orderIds =
+    parsed.kind === "single" ? [parsed.orderId] : parsed.orderIds;
+
+  try {
+    let primaryId = orderIds[0];
+    for (const orderId of orderIds) {
+      const newlyPaid = await serviceRpc<boolean>("mark_ebook_order_paid", {
+        p_order_id: orderId,
+        p_payment_id: String(paymentId),
+      });
+
+      const row = (await serviceGetEbookOrder(orderId)) as {
+        status?: string;
+        pdf_sent_at?: string | null;
+      } | null;
+      if (row?.status === "paid" && (newlyPaid || !row.pdf_sent_at)) {
+        await fulfillEbookPdfDelivery(orderId, false);
+      }
+      if (newlyPaid) primaryId = orderId;
+    }
+
+    return { ok: true, orderId: primaryId };
+  } catch (e) {
+    console.error("mark_ebook_order_paid:", e);
+    return { ok: false };
+  }
+}
+
 export async function confirmEbookOrderFromPayment(
   paymentId: string,
   paymentMaybe?: MpPayment | null
@@ -105,31 +148,14 @@ export async function confirmEbookOrderFromPayment(
     return { ok: true, skipped: true };
   }
 
-  const orderId = parseEbookExternalReference(payment.external_reference);
-  if (!orderId) {
-    console.error("Pago e-book sin external_reference ebook_", paymentId);
+  const parsed = parseEbookCheckoutReference(payment.external_reference);
+  if (!parsed) {
+    console.error("Pago e-book sin external_reference válido", paymentId);
     return { ok: false };
   }
 
-  try {
-    const newlyPaid = await serviceRpc<boolean>("mark_ebook_order_paid", {
-      p_order_id: orderId,
-      p_payment_id: String(paymentId),
-    });
-
-    const row = (await serviceGetEbookOrder(orderId)) as {
-      status?: string;
-      pdf_sent_at?: string | null;
-    } | null;
-    if (row?.status === "paid" && (newlyPaid || !row.pdf_sent_at)) {
-      await fulfillEbookPdfDelivery(orderId, false);
-    }
-
-    return { ok: true, orderId };
-  } catch (e) {
-    console.error("mark_ebook_order_paid:", e);
-    return { ok: false };
-  }
+  const result = await confirmEbookOrdersFromReference(paymentId, parsed);
+  return { ...result, skipped: false };
 }
 
 export async function resendEbookPdfEmail(orderId: number): Promise<void> {
@@ -140,6 +166,17 @@ export async function resendEbookPdfEmail(orderId: number): Promise<void> {
   await fulfillEbookPdfDelivery(orderId, true);
 }
 
-export function isEbookExternalReference(ref: string | undefined): boolean {
-  return parseEbookExternalReference(ref) !== null;
+export { isEbookExternalReference } from "@/lib/ebook-external-ref";
+
+export async function fulfillEbookOrdersForShopOrder(
+  shopOrderId: number,
+  paymentId: string
+): Promise<void> {
+  await fulfillEbookOrdersAfterShopPayment(shopOrderId, paymentId);
+  const orders = await serviceListEbookOrdersByShopOrder(shopOrderId);
+  for (const row of orders) {
+    if (row.status === "paid") {
+      await fulfillEbookPdfDelivery(row.id, false);
+    }
+  }
 }
