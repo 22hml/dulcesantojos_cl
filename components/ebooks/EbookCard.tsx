@@ -63,17 +63,17 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
     if (!el) return;
     function updateOverflow() {
       const node = descriptionRef.current;
-      if (!node) return;
-      setDescriptionCanExpand(node.scrollHeight > node.clientHeight + 2);
+      if (!node || descriptionOpen) return;
+      setDescriptionCanExpand(node.scrollHeight > node.clientHeight + 1);
     }
     updateOverflow();
     window.addEventListener("resize", updateOverflow);
     return () => window.removeEventListener("resize", updateOverflow);
-  }, [ebook.description]);
+  }, [ebook.description, descriptionOpen]);
 
   return (
     <>
-      <article className="group bg-card transition-colors hover:bg-card2">
+      <article className="group flex h-full flex-col bg-card transition-colors hover:bg-card2">
         <div
           className="relative h-[180px] overflow-hidden sm:h-[220px]"
           style={{
@@ -117,7 +117,7 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
           )}
         </div>
 
-        <div className="p-6 pb-7">
+        <div className="flex flex-1 flex-col p-6 pb-7">
           <p className="mb-1.5 text-[0.65rem] font-medium uppercase tracking-[0.15em] text-gold-dark">
             Digital
           </p>
@@ -137,8 +137,8 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
             >
               <span
                 ref={descriptionRef}
-                className={`block whitespace-pre-line text-[0.82rem] font-light leading-relaxed text-gray ${
-                  descriptionOpen ? "" : "line-clamp-3"
+                className={`block overflow-hidden whitespace-pre-line text-[0.82rem] font-light leading-relaxed text-gray transition-[max-height] duration-200 ${
+                  descriptionOpen ? "max-h-none" : "max-h-[3.2rem]"
                 }`}
               >
                 {ebook.description}
@@ -163,41 +163,43 @@ export default function EbookCard({ ebook, itemBadge }: Props) {
             </button>
           )}
 
-          <div className="mt-5">
-            <p className="text-[0.62rem] uppercase tracking-wider text-gray">
-              Precio
-            </p>
-            {promoOn && ebook.price_clp > price && (
-              <p className="font-outfit text-[0.72rem] text-gray line-through">
-                {formatCLP(ebook.price_clp)}
+          <div className="mt-auto pt-5">
+            <div>
+              <p className="text-[0.62rem] uppercase tracking-wider text-gray">
+                Precio
               </p>
-            )}
-            <p className="font-bebas text-[1.75rem] leading-none text-gold">
-              {formatCLP(price)}
-            </p>
-            {ebook.price_usd != null && (
-              <p className="text-[0.68rem] text-gray">
-                USD ${Number(ebook.price_usd).toFixed(0)}
+              {promoOn && ebook.price_clp > price && (
+                <p className="font-outfit text-[0.72rem] text-gray line-through">
+                  {formatCLP(ebook.price_clp)}
+                </p>
+              )}
+              <p className="font-bebas text-[1.75rem] leading-none text-gold">
+                {formatCLP(price)}
               </p>
+              {ebook.price_usd != null && (
+                <p className="text-[0.68rem] text-gray">
+                  USD ${Number(ebook.price_usd).toFixed(0)}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => addEbook(ebook, { openDrawer: true })}
+              className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black"
+            >
+              {inCart ? "Ver en mi pedido" : "+ Agregar al pedido"}
+            </button>
+            {ebook.price_usd != null && usdUrl && (
+              <a
+                href={usdUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 block w-full rounded-sm border border-theme py-2 text-center font-outfit text-[0.68rem] font-semibold uppercase tracking-wide text-theme-muted transition hover:border-gold hover:text-gold"
+              >
+                Fuera de Chile · USD
+              </a>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => addEbook(ebook, { openDrawer: true })}
-            className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black"
-          >
-            {inCart ? "Ver en mi pedido" : "Agregar al carrito · MP"}
-          </button>
-          {ebook.price_usd != null && usdUrl && (
-            <a
-              href={usdUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 block w-full rounded-sm border border-theme py-2 text-center font-outfit text-[0.68rem] font-semibold uppercase tracking-wide text-theme-muted transition hover:border-gold hover:text-gold"
-            >
-              Fuera de Chile · USD
-            </a>
-          )}
         </div>
       </article>
 

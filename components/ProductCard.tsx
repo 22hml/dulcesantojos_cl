@@ -74,7 +74,7 @@ export default function ProductCard({ product }: Props) {
 
   return (
     <>
-      <article className="group bg-card transition-colors hover:bg-card2">
+      <article className="group flex h-full flex-col bg-card transition-colors hover:bg-card2">
         <div
           className="relative h-[180px] overflow-hidden sm:h-[220px]"
           style={{
@@ -129,7 +129,7 @@ export default function ProductCard({ product }: Props) {
           </button>
         </div>
 
-        <div className="p-6 pb-7">
+        <div className="flex flex-1 flex-col p-6 pb-7">
           <p className="mb-1.5 text-[0.65rem] font-medium uppercase tracking-[0.15em] text-gold-dark">
             {product.category}
           </p>
@@ -149,7 +149,7 @@ export default function ProductCard({ product }: Props) {
             >
               <span
                 ref={descriptionRef}
-                className={`block overflow-hidden text-[0.82rem] font-light leading-relaxed text-gray transition-[max-height] duration-200 ${
+                className={`block overflow-hidden whitespace-pre-line text-[0.82rem] font-light leading-relaxed text-gray transition-[max-height] duration-200 ${
                   descriptionOpen ? "max-h-none" : "max-h-[3.2rem]"
                 }`}
               >
@@ -162,51 +162,53 @@ export default function ProductCard({ product }: Props) {
               )}
             </button>
           )}
-          <div className="mt-5 flex items-center justify-between gap-4">
-            <div>
-              <p className="text-[0.62rem] uppercase tracking-wider text-gray">
-                {hasDiscount ? "Oferta disponible" : "Precio"}
-              </p>
-              {hasDiscount && (
-                <p className="font-outfit text-[0.72rem] text-gray line-through">
-                  {formatCLP(product.price)}
+          <div className="mt-auto pt-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[0.62rem] uppercase tracking-wider text-gray">
+                  {hasDiscount ? "Oferta disponible" : "Precio"}
                 </p>
-              )}
-              <p className="font-bebas text-[1.75rem] leading-none text-gold">
-                {formatCLP(finalPrice)}
-              </p>
-              <p className="text-[0.68rem] text-gray">por {product.unit}</p>
+                {hasDiscount && (
+                  <p className="font-outfit text-[0.72rem] text-gray line-through">
+                    {formatCLP(product.price)}
+                  </p>
+                )}
+                <p className="font-bebas text-[1.75rem] leading-none text-gold">
+                  {formatCLP(finalPrice)}
+                </p>
+                <p className="text-[0.68rem] text-gray">por {product.unit}</p>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => changeQty(-1)}
+                  disabled={qty === 0}
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-theme bg-theme-card text-theme transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  −
+                </button>
+                <span className="min-w-[22px] text-center text-[0.95rem] font-bold text-theme">
+                  {qty}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => changeQty(1)}
+                  disabled={outOfStock || qty >= product.stock}
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-theme bg-theme-card text-theme transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  +
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => changeQty(-1)}
-                disabled={qty === 0}
-                className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-theme bg-theme-card text-theme transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                −
-              </button>
-              <span className="min-w-[22px] text-center text-[0.95rem] font-bold text-theme">
-                {qty}
-              </span>
-              <button
-                type="button"
-                onClick={() => changeQty(1)}
-                disabled={outOfStock || qty >= product.stock}
-                className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-theme bg-theme-card text-theme transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                +
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={outOfStock}
+              onClick={() => changeQty(1)}
+              className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              {outOfStock ? "Sin stock disponible" : "+ Agregar al pedido"}
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={outOfStock}
-            onClick={() => changeQty(1)}
-            className="mt-4 w-full rounded-sm border border-gold/30 bg-transparent py-3 font-outfit text-[0.78rem] font-semibold uppercase tracking-widest text-gold transition hover:border-gold hover:bg-gold hover:text-black disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            {outOfStock ? "Sin stock disponible" : "+ Agregar al pedido"}
-          </button>
         </div>
       </article>
 
